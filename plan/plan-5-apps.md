@@ -22,6 +22,8 @@ Gastos médicos también queda como app independiente, fuera de Finanzas (decisi
 
 Calendario también queda como app independiente, fuera de Consulta (decisión del 24 nov 2026): conserva su diseño propio de hoja de calendario.
 
+Regalos (pablocarvallo/regalos, 30 nov 2026) es una app independiente, fuera de las cinco: ideas y compras de regalos para Flor, Piti, Emi y «Yo», con diseño Domésticas 27 (acento frambuesa) y datos en `regalos.json` de pablocarvallo/datos.
+
 Cada app nueva convive un mes con las antiguas que reemplaza; recién después se retiran.
 
 ## Cómo viajan los datos
@@ -50,6 +52,7 @@ El token de GitHub vive solo como secreto de la función y de las tareas. El iPh
 | `ciclos.json` | Gas, filtro, cepillos y cápsula: inicio, regla (días o consumo), umbrales de aviso e historial |
 | `rutinas.json` | Sábanas (miércoles alternados desde el 7 oct 2026, Piti) |
 | `maletas.json` | Maletas y objetos (los dibujos e imágenes quedan en `maletas/`) |
+| `regalos.json` | Regalos: personas, ocasiones, regalos (ideas, compras y entregas) y el enlace para compartir mis ideas; cada foto en `regalos/fotos/<id>.json` |
 | `cartelera.json` | Series y películas: Quiero ver y Vistos, con fecha, nota y lo traído del historial de Netflix o Prime Video (Consulta) |
 | `resumen.json` | Generado: saldos, avisos de «Hoy», últimos movimientos. Lo leen los widgets y Casa |
 | `salud.json` | Generado: último aviso recibido por fuente, para alertar si una fuente se calla 48 horas |
@@ -70,6 +73,8 @@ Repositorio aparte del de datos, para que cada escritura de datos no publique la
 | `GET /api/resumen` | Resumen para widgets | Widget (solo lectura) |
 | `POST /api/push` | Registrar o quitar una suscripción de notificaciones | Dispositivo |
 | `POST /api/emparejar` | Canjea un código de un solo uso por una llave de dispositivo | Código |
+| `GET /api/vista-previa?url=…` | Regalos: foto, nombre y precio de un producto a partir de su link | Dispositivo |
+| `GET /api/compartir?t=…` | Regalos: lista de deseos «Yo» de solo lectura | El enlace |
 | `GET /api/lecturas` | Estantes, desafíos, búsqueda y ficha de libros de Goodreads para Consulta (solo lectura, con copia en memoria) | Dispositivo |
 
 ## Tareas de GitHub en pablocarvallo/datos
