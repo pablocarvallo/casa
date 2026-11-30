@@ -24,6 +24,8 @@ Calendario también queda como app independiente, fuera de Consulta (decisión d
 
 Regalos (pablocarvallo/regalos, 30 nov 2026) es una app independiente, fuera de las cinco: ideas y compras de regalos para Flor, Piti, Emi y «Yo», con diseño Domésticas 27 (acento frambuesa) y datos en `regalos.json` de pablocarvallo/datos.
 
+Ahorro (pablocarvallo/ahorro, 30 nov 2026) es una app independiente, fuera de las cinco: el ahorro de Piti y Emi en un depósito a plazo en pesos, con la meta de UF 100 para cada una al cumplir 18 años (lo mismo en términos reales, pagado con la UF del día del retiro), con diseño Domésticas 27 (acento esmeralda) y datos en `ahorro.json` de pablocarvallo/datos.
+
 Cada app nueva convive un mes con las antiguas que reemplaza; recién después se retiran.
 
 ## Cómo viajan los datos
@@ -53,6 +55,7 @@ El token de GitHub vive solo como secreto de la función y de las tareas. El iPh
 | `rutinas.json` | Sábanas (miércoles alternados desde el 7 oct 2026, Piti) |
 | `maletas.json` | Maletas y objetos (los dibujos e imágenes quedan en `maletas/`) |
 | `regalos.json` | Regalos: personas, ocasiones, regalos (ideas, compras y entregas) y el enlace para compartir mis ideas; cada foto en `regalos/fotos/<id>.json` |
+| `ahorro.json` | Ahorro: hijas (nacimiento y meta en UF), depósito inicial, renovaciones del depósito a plazo (tasa, plazo, saldo del banco, aportes, retiros y traspasos, con la UF del día) y la inflación supuesta |
 | `cartelera.json` | Series y películas: Quiero ver y Vistos, con fecha, nota y lo traído del historial de Netflix o Prime Video (Consulta) |
 | `resumen.json` | Generado: saldos, avisos de «Hoy», últimos movimientos. Lo leen los widgets y Casa |
 | `salud.json` | Generado: último aviso recibido por fuente, para alertar si una fuente se calla 48 horas |

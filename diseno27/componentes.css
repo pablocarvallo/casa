@@ -10,6 +10,7 @@
 [data-app="noche"] { --acento: var(--noche-texto); --acento-relleno: var(--noche-relleno); --acento-sobre: var(--noche-sobre); --acento-hi: var(--noche-hi); --acento-lo: var(--noche-lo); --acento-brillo: var(--noche-brillo); }
 [data-app="consulta"] { --acento: var(--consulta-texto); --acento-relleno: var(--consulta-relleno); --acento-sobre: var(--consulta-sobre); --acento-hi: var(--consulta-hi); --acento-lo: var(--consulta-lo); --acento-brillo: var(--consulta-brillo); }
 [data-app="regalos"] { --acento: var(--regalos-texto); --acento-relleno: var(--regalos-relleno); --acento-sobre: var(--regalos-sobre); --acento-hi: var(--regalos-hi); --acento-lo: var(--regalos-lo); --acento-brillo: var(--regalos-brillo); }
+[data-app="ahorro"] { --acento: var(--ahorro-texto); --acento-relleno: var(--ahorro-relleno); --acento-sobre: var(--ahorro-sobre); --acento-hi: var(--ahorro-hi); --acento-lo: var(--ahorro-lo); --acento-brillo: var(--ahorro-brillo); }
 [data-app="juegos"] { --acento: var(--juegos-texto); --acento-relleno: var(--juegos-relleno); --acento-sobre: var(--juegos-sobre); --acento-hi: var(--juegos-hi); --acento-lo: var(--juegos-lo); --acento-brillo: var(--juegos-brillo); }
 
 /* Intensidad del vidrio, como el control de iOS 27: «claro» (por defecto) o «tintado». */

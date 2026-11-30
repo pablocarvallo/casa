@@ -17,6 +17,7 @@ html[data-skin="tinta"] {
   --noche-texto: var(--tinta); --noche-relleno: var(--tinta); --noche-sobre: var(--superficie); --noche-hi: var(--tinta); --noche-lo: var(--tinta); --noche-brillo: transparent;
   --consulta-texto: var(--tinta); --consulta-relleno: var(--tinta); --consulta-sobre: var(--superficie); --consulta-hi: var(--tinta); --consulta-lo: var(--tinta); --consulta-brillo: transparent;
   --regalos-texto: var(--tinta); --regalos-relleno: var(--tinta); --regalos-sobre: var(--superficie); --regalos-hi: var(--tinta); --regalos-lo: var(--tinta); --regalos-brillo: transparent;
+  --ahorro-texto: var(--tinta); --ahorro-relleno: var(--tinta); --ahorro-sobre: var(--superficie); --ahorro-hi: var(--tinta); --ahorro-lo: var(--tinta); --ahorro-brillo: transparent;
   --juegos-texto: var(--tinta); --juegos-relleno: var(--tinta); --juegos-sobre: var(--superficie); --juegos-hi: var(--tinta); --juegos-lo: var(--tinta); --juegos-brillo: transparent;
   --reloj-rojo: var(--tinta); --positivo: var(--tinta); --negativo: var(--tinta); --aviso: var(--tinta); --aviso-relleno: var(--tinta-3);
   --sombra-vidrio: 0 0 0 1px var(--linea); --sombra-flotante: 0 0 0 1.5px var(--tinta); --sombra-heroe: 0 0 0 2px var(--tinta);
@@ -121,6 +122,14 @@ html[data-skin="tinta"][data-theme="dark"] {
 [data-skin="tinta"] [data-app="regalos"] .c-dia, [data-skin="tinta"] [data-app="regalos"] .c-miniatura,
 [data-skin="tinta"] [data-app="regalos"] .c-foto { background: var(--superficie); box-shadow: inset 0 0 0 1px var(--linea); }
 [data-skin="tinta"] [data-app="regalos"] .c-persona:active { transform: none; background: var(--relleno); }
+
+/* Ahorro: avatares, barras de avance y recuadros con borde en vez de relleno; el área del gráfico, más tenue */
+[data-skin="tinta"] [data-app="ahorro"] .c-avatar { background: transparent; color: var(--tinta); box-shadow: inset 0 0 0 1.5px var(--tinta); }
+[data-skin="tinta"] [data-app="ahorro"] .c-mini-barra { background: transparent; box-shadow: inset 0 0 0 1px var(--tinta-3); }
+[data-skin="tinta"] [data-app="ahorro"] .c-mini-barra i { background: var(--tinta); }
+[data-skin="tinta"] [data-app="ahorro"] .c-grafico .c-area { opacity: .06; }
+[data-skin="tinta"] [data-app="ahorro"] .c-hija:active { transform: none; background: var(--relleno); }
+[data-skin="tinta"] [data-app="ahorro"] .c-recuadro { background: var(--superficie); box-shadow: inset 0 0 0 1px var(--linea); }
 
 /* Imágenes (portadas, afiches, logos) en escala de grises */
 [data-skin="tinta"] img, [data-skin="tinta"] .c-plogo, [data-skin="tinta"] .c-poster { filter: grayscale(1) contrast(1.06); }
