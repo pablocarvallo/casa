@@ -22,7 +22,7 @@ Gastos médicos también queda como app independiente, fuera de Finanzas (decisi
 
 Calendario también queda como app independiente, fuera de Consulta (decisión del 24 nov 2026): conserva su diseño propio de hoja de calendario.
 
-Regalos (pablocarvallo/regalos, 30 nov 2026) es una app independiente, fuera de las cinco: ideas y compras de regalos para Flor, Piti, Emi y «Yo», con diseño Domésticas 27 (acento frambuesa) y datos en `regalos.json` de pablocarvallo/datos.
+Regalos (pablocarvallo/regalos, 30 nov 2026) es una app independiente, fuera de las cinco: ideas y compras de regalos compartidas entre Pablo, Flor, Piti y Emi, cada una con su link personal, con diseño Domésticas 27 (acento frambuesa) y datos en `regalos/` de pablocarvallo/datos a través de `/api/regalos`.
 
 Ahorro (pablocarvallo/ahorro, 30 nov 2026) es una app independiente, fuera de las cinco: el ahorro de Piti y Emi en un depósito a plazo en pesos, con la meta de UF 100 para cada una al cumplir 18 años (lo mismo en términos reales, pagado con la UF del día del retiro), con diseño Domésticas 27 (acento esmeralda) y datos en `ahorro.json` de pablocarvallo/datos.
 
@@ -54,7 +54,7 @@ El token de GitHub vive solo como secreto de la función y de las tareas. El iPh
 | `ciclos.json` | Gas, filtro, cepillos y cápsula: inicio, regla (días o consumo), umbrales de aviso e historial |
 | `rutinas.json` | Sábanas (miércoles alternados desde el 7 oct 2026, Piti) |
 | `maletas.json` | Maletas y objetos (los dibujos e imágenes quedan en `maletas/`) |
-| `regalos.json` | Regalos: personas, ocasiones, regalos (ideas, compras y entregas) y el enlace para compartir mis ideas; cada foto en `regalos/fotos/<id>.json` |
+| `regalos/comun.json`, `regalos/<persona>.json` | Regalos: cumpleaños y ocasiones comunes; regalos y presupuestos de cada persona; fotos en `regalos/fotos/<persona>/<id>.json` y links personales en `regalos/enlaces.json` |
 | `ahorro.json` | Ahorro: hijas (nacimiento y meta en UF), depósito inicial, renovaciones del depósito a plazo (tasa, plazo, saldo del banco, aportes, retiros y traspasos, con la UF del día) y la inflación supuesta |
 | `cartelera.json` | Series y películas: Quiero ver y Vistos, con fecha, nota y lo traído del historial de Netflix o Prime Video (Consulta) |
 | `resumen.json` | Generado: saldos, avisos de «Hoy», últimos movimientos. Lo leen los widgets y Casa |
@@ -77,7 +77,7 @@ Repositorio aparte del de datos, para que cada escritura de datos no publique la
 | `POST /api/push` | Registrar o quitar una suscripción de notificaciones | Dispositivo |
 | `POST /api/emparejar` | Canjea un código de un solo uso por una llave de dispositivo | Código |
 | `GET /api/vista-previa?url=…` | Regalos: foto, nombre y precio de un producto a partir de su link | Dispositivo |
-| `GET /api/compartir?t=…` | Regalos: lista de deseos «Yo» de solo lectura | El enlace |
+| `GET/PUT /api/regalos` | Regalos en familia: lo que ve cada persona, su archivo, el común, fotos y links personales | Link de Regalos o dispositivo |
 | `GET /api/lecturas` | Estantes, desafíos, búsqueda y ficha de libros de Goodreads para Consulta (solo lectura, con copia en memoria) | Dispositivo |
 
 ## Tareas de GitHub en pablocarvallo/datos

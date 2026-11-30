@@ -17,7 +17,7 @@
     "gastos_medicos": "Gastos médicos queda como app independiente, fuera de Finanzas y de las 5 apps (decidido el 24 nov 2026).",
     "calendario": "Calendario queda como app independiente, fuera de Consulta y de las 5 apps, igual que Gastos médicos y Mini Planilla (decidido el 24 nov 2026).",
     "skins": "Las apps Domésticas 27 (Casa, Finanzas, Consulta, Regalos y Ahorro) tienen skins que solo cambian el aspecto, elegidos en Ajustes → Apariencia → Skin: Vidrio (por omisión) y Tinta electrónica, como un lector Kindle (pedido el 26 nov 2026). CSS en diseno27/skins.css, bloque D27:SKINS de cada app. Noche y Juegos conservan su diseño.",
-    "regalos": "Regalos es una app independiente, fuera de las 5 apps (pedida el 30 nov 2026): repositorio pablocarvallo/regalos, diseño Domésticas 27 con acento frambuesa y datos en regalos.json de pablocarvallo/datos.",
+    "regalos": "Regalos es una app independiente, fuera de las 5 apps (pedida el 30 nov 2026): repositorio pablocarvallo/regalos, diseño Domésticas 27 con acento frambuesa. Desde la 2.0.0 (30 nov 2026) es compartida entre Pablo, Flor, Piti y Emi con un link personal cada una; la privacidad la resuelve /api/regalos.",
     "ahorro": "Ahorro es una app independiente, fuera de las 5 apps (pedida el 30 nov 2026): repositorio pablocarvallo/ahorro, diseño Domésticas 27 con acento esmeralda y datos en ahorro.json de pablocarvallo/datos. Meta: UF 100 para Piti y para Emi al cumplir 18 años; el ahorro está en un depósito a plazo en pesos, con tasa en base a 30 días, y las UF 81,51 iniciales se reparten mitad para cada una. Cada una recibe lo mismo en términos reales: la meta en UF pagada con la UF del día del retiro; si a una le sobra, el sobrante pasa a la otra."
   },
   "como_usar": [
@@ -916,19 +916,21 @@
         "sin_conexion": true
       },
       "datos": {
-        "almacen": "pablocarvallo/datos a través de domesticas-api",
+        "almacen": "pablocarvallo/datos a través de /api/regalos de domesticas-api",
         "claves": [
-          "regalos.json",
-          "regalos/fotos/<id>.json"
+          "regalos/comun.json",
+          "regalos/<persona>.json",
+          "regalos/fotos/<persona>/<id>.json",
+          "regalos/enlaces.json"
         ],
-        "nota": "En el iPhone: llave, cola de cambios y preferencias en localStorage (reg27.*) y las fotos en IndexedDB (regalos27)."
+        "nota": "Personas con códigos fijos pablo, flor, piti y emi. comun.json: cumpleaños y ocasiones (comunes). <persona>.json: regalos y presupuestos de cada una. En el teléfono: llave, vista, cola de cambios, nombres propios (reg27.nombres) y preferencias en localStorage (reg27.*); fotos en IndexedDB (regalos27)."
       },
       "servicios": [
-        "domesticas-api: /api/datos, /api/vista-previa y /api/compartir"
+        "domesticas-api: /api/regalos y /api/vista-previa"
       ],
-      "cache_sw": "reg27-v1",
+      "cache_sw": "reg27-v2",
       "icono": "Regalo con moño (familia de vidrio, degradado frambuesa)",
-      "notas": "Creada el 30 nov 2026, versión 1.0.0. Personas Flor, Piti, Emi y Yo (editables; Yo son las ideas que quiero recibir y no suman al gasto). Estados idea, comprado y entregado (Yo: idea y recibido). Total gastado por persona, por año de la ocasión y por ocasión; presupuesto anual y por ocasión (ámbar al 90 %, rojo al pasarse). Ocasiones editables: Cumpleaños, Navidad, Aniversario, Día de la Madre (segundo domingo de mayo) y Sin ocasión. Fechas con cuenta regresiva: ámbar a 14 días y rojo a 7 sin regalo comprado. Foto desde la galería, la cámara o el link (vista previa en domesticas-api). Enlace de solo lectura para compartir las ideas de Yo (lista.html#<enlace>, /api/compartir). Solo pesos. GitHub Pages se activa a mano en Settings → Pages (rama main, raíz)."
+      "notas": "Creada el 30 nov 2026. Versión 2.0.0 (30 nov 2026): compartida entre Pablo, Flor, Piti y Emi; cada una entra con su link personal (…/regalos/?k=<llave>, llave de tipo «regalos» con su persona en dispositivos.json) y Pablo con su llave de dispositivo, con la que además crea, envía y cambia los links (Ajustes → Links de la familia). En cada versión «Yo» es quien mira. Quién ve qué: las ideas que cada persona anota para sí (su lista de deseos) las ven todas en «Quiere»; lo que alguien anota o compra para otra persona solo lo ve quien lo anotó; «Lo regalo yo» marca la idea como «Ya la regala alguien» para los demás, sin decir quién, y el dueño de la lista no se entera. Cumpleaños y ocasiones comunes; presupuestos y totales personales; los nombres de las personas solo cambian en cada teléfono. No se pueden agregar personas. Estados idea, comprado y entregado (para uno mismo: idea y recibido). Total por año de la ocasión y por ocasión; presupuesto anual y por ocasión (ámbar al 90 %, rojo al pasarse). Ocasiones: Cumpleaños, Navidad, Aniversario (Flor y Pablo), Día de la Madre (segundo domingo de mayo, Flor) y Sin ocasión. Fechas: ámbar a 14 días y rojo a 7 sin regalo comprado. Foto desde la galería, la cámara o el link (vista previa en domesticas-api). Solo pesos. Funciona en iPhone y Android. La 1.0.0 (solo de Pablo, regalos.json) se pasa sola a la compartida en la primera lectura; su enlace público de solo lectura (lista.html, /api/compartir) se quitó en la 2.0.0. GitHub Pages se activa a mano en Settings → Pages (rama main, raíz)."
     },
     {
       "id": "ahorro",
@@ -1157,8 +1159,8 @@
       "miniexcel: herramienta independiente, fuera de las 5 apps y sin datos compartidos",
       "cigna: Gastos médicos, app independiente fuera de Finanzas (decisión del 24 nov 2026); datos cifrados en su repositorio",
       "calendario: Calendario, app independiente fuera de Consulta (decisión del 24 nov 2026); conserva su diseño propio",
-      "regalos: Regalos, app independiente (30 nov 2026); diseño Domésticas 27 con acento frambuesa y datos en regalos.json de pablocarvallo/datos",
-      "ahorro: Ahorro, app independiente (30 nov 2026); diseño Domésticas 27 con acento esmeralda y datos en ahorro.json de pablocarvallo/datos"
+      "ahorro: Ahorro, app independiente (30 nov 2026); diseño Domésticas 27 con acento esmeralda y datos en ahorro.json de pablocarvallo/datos",
+      "regalos: Regalos, app independiente (30 nov 2026), compartida entre Pablo, Flor, Piti y Emi con links personales; diseño Domésticas 27 con acento frambuesa y datos en regalos/ de pablocarvallo/datos"
     ],
     "datos": "Repositorio privado pablocarvallo/datos: cuentas, movimientos por mes, pagos, créditos, ciclos, rutinas, maletas y cartelera en JSON. Lo escriben la tarea de GitHub que lee los avisos y la función de Vercel pablocarvallo/api, que guarda el token como secreto. Detalle en plan/plan-5-apps.md.",
     "documento": "plan/plan-5-apps.md"
@@ -1190,12 +1192,12 @@
       "repo": "pablocarvallo/api",
       "url": "https://domesticas-api.vercel.app",
       "alojamiento": "Vercel (proyecto domesticas-api)",
-      "notas": "Función creada el 24 nov 2026. Guarda el token de GitHub como variable GITHUB_TOKEN (vence el 23/11/2027). Rutas /api/aviso, /api/datos (también borra las fotos de Regalos; acepta ahorro.json desde el 30 nov 2026), /api/resumen, /api/emparejar, /api/estado, /api/vista-previa (Regalos: foto, nombre y precio desde el link de un producto), /api/compartir (Regalos: lista de deseos de solo lectura con su enlace) y /api/lecturas (Goodreads para Consulta, con copia de 10 minutos; el lector lib/goodreads.js se copió de pablocarvallo/lecturas el 24 nov 2026 y desde entonces este repositorio es la fuente); llaves por dispositivo de tipo dispositivo, atajos o widget."
+      "notas": "Función creada el 24 nov 2026. Guarda el token de GitHub como variable GITHUB_TOKEN (vence el 23/11/2027). Rutas /api/aviso, /api/datos (también borra las fotos de Regalos; acepta ahorro.json desde el 30 nov 2026), /api/resumen, /api/emparejar, /api/estado, /api/vista-previa (Regalos: foto, nombre y precio desde el link de un producto), /api/regalos (Regalos en familia: vista filtrada por persona, archivos propios y común, fotos y links personales; llaves de tipo regalos) y /api/lecturas (Goodreads para Consulta, con copia de 10 minutos; el lector lib/goodreads.js se copió de pablocarvallo/lecturas el 24 nov 2026 y desde entonces este repositorio es la fuente); llaves por dispositivo de tipo dispositivo, atajos o widget."
     },
     "datos": {
       "repo": "pablocarvallo/datos",
       "privado": true,
-      "notas": "Datos de las 5 apps en JSON y buzón de avisos en avisos/AAAA-MM/<huella>.json (desde el 24 nov 2026; los primeros avisos quedaron como issues). Tareas: Leer avisos, Resumen, Llaves y Pruebas del lector. El lector único de avisos vive en lector/ (copiado de copec/widget/panel-widget.js el 24 nov 2026). Regalos guarda regalos.json y una foto por archivo en regalos/fotos/ (desde el 30 nov 2026). Ahorro guarda ahorro.json (desde el 30 nov 2026)."
+      "notas": "Datos de las 5 apps en JSON y buzón de avisos en avisos/AAAA-MM/<huella>.json (desde el 24 nov 2026; los primeros avisos quedaron como issues). Tareas: Leer avisos, Resumen, Llaves y Pruebas del lector. El lector único de avisos vive en lector/ (copiado de copec/widget/panel-widget.js el 24 nov 2026). Regalos guarda regalos/comun.json, regalos/<persona>.json, regalos/enlaces.json y una foto por archivo en regalos/fotos/<persona>/ (desde el 30 nov 2026; regalos.json es de la versión 1.0). Ahorro guarda ahorro.json (desde el 30 nov 2026)."
     }
   }
 }
