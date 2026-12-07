@@ -18,7 +18,9 @@ la base común de diseño y las herramientas que la copian a cada app.
   (se copia con `herramientas/aplicar-diseno27.py`). Pruebas: `TZ=America/Santiago node --test app/pruebas/*.test.js`.
 - `diseno27/skins.css`: skins de las apps Domésticas 27 (Casa, Finanzas, Consulta, Regalos y Ahorro), elegidos en Ajustes → Apariencia →
   Skin y guardados en las preferencias de cada app; se aplican con `<html data-skin="…">`. Solo cambian el aspecto, nunca
-  el funcionamiento. Hoy: «vidrio» (por omisión, sin data-skin) y «tinta» (tinta electrónica, como un Kindle). Va en el
+  el funcionamiento. Hoy: «vidrio» (por omisión, sin data-skin), «tinta» (tinta electrónica, como un Kindle) y «bn» (blanco y negro, bordes
+  negros de 2 px). Cada app los lista en `SKINS` y les da color de barra de estado en `COLOR_BARRA_SKIN` (y en el script
+  del encabezado). Va en el
   bloque `/*D27:SKINS*/`, al final del CSS de cada app (después de APP); cada regla empieza con `[data-skin="…"]`. Al
   cambiarlo, comprobar con capturas que el diseño por omisión no cambie.
 
