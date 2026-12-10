@@ -144,3 +144,40 @@ test('Respaldos de las apps antiguas', () => {
   assert.ok(C.leerRespaldo('hola').error);
   assert.ok(C.leerRespaldo('{"otra":1}').error);
 });
+
+test('Pilas del calefón: 6 meses desde que se pusieron, repuestos y duración ajustable', () => {
+  let d = ciclos();
+  assert.deepEqual(C.estadoPilas(C.ciclo(d, 'pilas'), '2026-12-10').actual, null);
+  d = C.aplicar('ciclos.json', d, { id: '1', tipo: 'guardar', ciclo: 'pilas', registros: [{ id: 'p1', compra: '2026-06-05', puesta: '2026-06-05', cantidad: 2, marca: null, precio: null }] });
+  d = C.aplicar('ciclos.json', d, { id: '2', tipo: 'guardar', ciclo: 'pilas', registros: [{ id: 'p2', compra: '2026-12-01', puesta: '2026-12-01', cantidad: 2, marca: 'Duracell', precio: 5990 }] });
+  let e = C.estadoPilas(C.ciclo(d, 'pilas'), '2026-12-10');
+  assert.equal(e.actual.id, 'p2');
+  assert.deepEqual([e.cambio, e.quedan, e.duracion, e.tipo], ['2027-06-01', 173, 6, 'D']);
+  assert.deepEqual(e.historial.map((x) => [x.p.id, x.enUso, x.duraron]), [['p2', true, null], ['p1', false, 179]]);
+  // Pilas de repuesto: no se cuentan hasta ponerlas
+  d = C.aplicar('ciclos.json', d, { id: '3', tipo: 'guardar', ciclo: 'pilas', registros: [{ id: 'r1', compra: '2026-12-09', puesta: null, cantidad: 2, marca: null, precio: null }] });
+  e = C.estadoPilas(C.ciclo(d, 'pilas'), '2026-12-10');
+  assert.deepEqual([e.actual.id, e.repuestos.map((x) => x.id), e.historial[0].repuesto], ['p2', ['r1'], true]);
+  // Duración de 9 meses; fin de mes como en el filtro (31 ago + 6 meses = 28 feb)
+  d = C.aplicar('ciclos.json', d, { id: '4', tipo: 'duracion', ciclo: 'pilas', meses: 9 });
+  assert.equal(C.estadoPilas(C.ciclo(d, 'pilas'), '2026-12-10').cambio, '2027-09-01');
+  const c = C.ciclo(ciclos(), 'pilas');
+  c.registros = [{ id: 'x', compra: '2026-08-31', puesta: '2026-08-31', cantidad: 2 }];
+  assert.equal(C.estadoPilas(c, '2026-12-10').cambio, '2027-02-28');
+});
+
+test('Pilas del calefón: avisos a 14 y 7 días, con o sin repuesto', () => {
+  const d = ciclos(), r = rutinas();
+  r.sabanas.hechos = [];
+  for (let k = r.sabanas.inicio; k <= '2026-12-09'; k = C.sumarDias(k, 7)) r.sabanas.hechos.push(k);
+  const p = C.ciclo(d, 'pilas');
+  p.registros = [{ id: 'a', compra: '2026-06-20', puesta: '2026-06-20', cantidad: 2 }];   // cambio el 20 dic: faltan 10 días
+  let a = C.avisosDeHoy(d, r, '2026-12-10', 10).filter((x) => x.ir === 'pilas');
+  assert.deepEqual(a.map((x) => [x.tono, x.texto]), [['aviso', 'A las pilas del calefón les faltan 10 días para el cambio (no hay de repuesto)']]);
+  p.registros.push({ id: 'b', compra: '2026-12-08', puesta: null, cantidad: 2 });
+  a = C.avisosDeHoy(d, r, '2026-12-15', 10).filter((x) => x.ir === 'pilas');
+  assert.deepEqual(a.map((x) => [x.tono, x.texto]), [['neg', 'A las pilas del calefón les faltan 5 días para el cambio']]);
+  a = C.avisosDeHoy(d, r, '2026-12-22', 10).filter((x) => x.ir === 'pilas');
+  assert.deepEqual(a.map((x) => x.texto), ['Las pilas del calefón llevan 2 días vencidas']);
+  assert.equal(C.avisosDeHoy(d, r, '2026-11-20', 10).filter((x) => x.ir === 'pilas').length, 0);
+});

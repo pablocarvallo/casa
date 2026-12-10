@@ -1,9 +1,10 @@
 // Casa · cálculos y cambios de los datos de la casa. Sin pantalla: lo usan la app (index.html) y las pruebas
 // (node --test app/pruebas/*.test.js). Las reglas son las mismas de las apps Balón de gas, Mi cápsula diaria,
 // Filtro de agua, Cepillos y Sábanas, para que los números coincidan durante el mes de convivencia.
-// Los datos viven en pablocarvallo/datos: ciclos.json (gas, filtro, cepillos y cápsula) y rutinas.json (sábanas).
+// Los datos viven en pablocarvallo/datos: ciclos.json (gas, filtro, cepillos, cápsula y pilas del calefón) y
+// rutinas.json (sábanas).
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.3.0';
 
 /* ---------- Fechas: claves «AAAA-MM-DD» en la hora del iPhone (Chile) ---------- */
 const pad = (n) => (n < 10 ? '0' : '') + n;
@@ -40,6 +41,7 @@ export const PLANTILLAS = {
     { id: 'cepillos', nombre: 'Cepillos', regla: 'cepillos', lavados_por_dia: 3, avisos_dias: [14, 7],
       cepillos: [{ id: 'casa', max_dias: 70, max_lavados: 180 }, { id: 'oficina', max_dias: 365, max_lavados: 180, dias: ['lunes', 'martes', 'jueves'] }], registros: [] },
     { id: 'capsula', nombre: 'Mi cápsula diaria', regla: 'consumo', por_dia: 1, avisos_unidades: [12, 10], critico: 5, registros: [] },
+    { id: 'pilas', nombre: 'Pilas del calefón', regla: 'meses', tipo_pila: 'D', cantidad: 2, duracion: 6, avisos_dias: [14, 7], registros: [] },
   ] },
   'rutinas.json': { sabanas: { dia: 'miércoles', inicio: '2026-10-07', turnos: ['Piti', 'Emi'], hechos: [] } },
 };
@@ -90,6 +92,32 @@ export function estadoAgua(c, hoy) {
   const total = Math.max(1, dias(actual.fecha, cambio)), quedan = dias(hoy, cambio);
   return { regs, actual, cambio, total, quedan, avance: acotar(1 - quedan / total) };
 }
+
+/* ---------- Pilas del calefón: pilas D, se cambian cada 6 meses calendario (ajustable) ---------- */
+// registros: { id, compra, puesta, cantidad, marca, precio }. Sin «puesta» = pilas de repuesto, compradas y sin poner.
+// Las alcalinas duran de 6 a 12 meses en un calefón; por omisión se cambian a los 6 para que no se agoten.
+export const DURACIONES_PILAS = [6, 9, 12];
+export function estadoPilas(c, hoy) {
+  const regs = ((c && c.registros) || []).filter((p) => p && (esFecha(p.puesta) || esFecha(p.compra)));
+  const puestas = regs.filter((p) => esFecha(p.puesta)).sort((a, b) => (a.puesta < b.puesta ? 1 : a.puesta > b.puesta ? -1 : a.id < b.id ? 1 : -1));
+  const repuestos = regs.filter((p) => !esFecha(p.puesta)).sort((a, b) => (a.compra < b.compra ? -1 : a.compra > b.compra ? 1 : a.id < b.id ? -1 : 1));
+  const duracion = (c && +c.duracion > 0 && +c.duracion) || 6;
+  const e = { regs, puestas, repuestos, duracion, tipo: (c && c.tipo_pila) || 'D', cantidad: (c && c.cantidad) || 2, actual: puestas[0] || null };
+  // Historial: repuestos primero (el más nuevo arriba) y después las puestas, de la más nueva a la más antigua,
+  // con lo que duró cada una (hasta que se puso la siguiente)
+  e.historial = repuestos.slice().reverse().concat(puestas).map((p) => {
+    if (!esFecha(p.puesta)) return { p, repuesto: true };
+    const sig = puestas[puestas.indexOf(p) - 1];
+    return { p, enUso: p === e.actual, duraron: sig ? dias(p.puesta, sig.puesta) : null };
+  });
+  if (!e.actual) return e;
+  e.cambio = sumarMeses(e.actual.puesta, duracion);
+  e.total = Math.max(1, dias(e.actual.puesta, e.cambio));
+  e.quedan = dias(hoy, e.cambio);
+  e.avance = acotar(1 - e.quedan / e.total);
+  return e;
+}
+export const textoPilas = (n, tipo) => n + ' ' + plural(n, 'pila', 'pilas') + ' ' + (tipo || 'D');
 
 /* ---------- Cepillos: 180 lavados o el máximo de días, lo que ocurra primero ---------- */
 // 3 lavados al día (7, 13 y 21 h). Los días de oficina (lunes, martes y jueves) el del mediodía es con el cepillo
@@ -227,6 +255,13 @@ export function avisosDeHoy(ciclos, rutinas, hoy, hora) {
     else if (a.quedan === 0) out.push({ tono: 'neg', peso: 2, ir: 'agua', texto: 'Hoy toca cambiar el filtro de agua' });
     else if (a.quedan <= 14) out.push({ tono: a.quedan <= 7 ? 'neg' : 'aviso', peso: a.quedan <= 7 ? 3 : 4, ir: 'agua', texto: 'Al filtro de agua le ' + plural(a.quedan, 'falta', 'faltan') + ' ' + a.quedan + ' ' + plural(a.quedan, 'día', 'días') + ' para el cambio' });
   }
+  const pi = estadoPilas(ciclo(ciclos, 'pilas'), hoy);
+  if (pi.actual) {
+    const rep = pi.repuestos.length ? '' : ' (no hay de repuesto)';
+    if (pi.quedan < 0) out.push({ tono: 'neg', peso: 2, ir: 'pilas', texto: 'Las pilas del calefón llevan ' + (-pi.quedan) + ' ' + plural(-pi.quedan, 'día', 'días') + ' vencidas' + rep });
+    else if (pi.quedan === 0) out.push({ tono: 'neg', peso: 2, ir: 'pilas', texto: 'Hoy toca cambiar las pilas del calefón' + rep });
+    else if (pi.quedan <= 14) out.push({ tono: pi.quedan <= 7 ? 'neg' : 'aviso', peso: pi.quedan <= 7 ? 3 : 4, ir: 'pilas', texto: 'A las pilas del calefón les ' + plural(pi.quedan, 'falta', 'faltan') + ' ' + pi.quedan + ' ' + plural(pi.quedan, 'día', 'días') + ' para el cambio' + rep });
+  }
   const cp = estadoCepillos(ciclo(ciclos, 'cepillos'), hoy, hora);
   cp.ids.forEach((id) => {
     const r = cp.por[id];
@@ -277,6 +312,8 @@ const CAMBIOS = {
   borrar(d, { ciclo: id, ids }) { const c = cicloDe(d, id); c.registros = c.registros.filter((x) => !ids.includes(x.id)); },
   // Reemplaza todos los registros de un ciclo (al traer el respaldo de una app antigua)
   reemplazar(d, { ciclo: id, registros }) { cicloDe(d, id).registros = registros; },
+  // Cambia la duración de un ciclo en meses (pilas del calefón: 6, 9 o 12)
+  duracion(d, { ciclo: id, meses }) { if (+meses > 0 && +meses <= 24) cicloDe(d, id).duracion = Math.round(+meses); },
   tomar(d, { dia, momento }) {
     const c = cicloDe(d, 'capsula'), f = c.frasco;
     c.tomas = Array.isArray(c.tomas) ? c.tomas : [];

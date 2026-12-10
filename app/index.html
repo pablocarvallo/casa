@@ -211,7 +211,7 @@
 @media (prefers-reduced-motion: reduce) { .d-boton { transition: none; } }
 /*D27:COMP:END*/
 /*APP:START*/
-/* Casa: Hoy, Ciclos (gas, filtro, cepillos, cápsula y sábanas), Maletas y Ajustes. Los componentes d-* son del
+/* Casa: Hoy, Ciclos (gas, filtro, cepillos, cápsula, pilas del calefón y sábanas), Maletas y Ajustes. Los componentes d-* son del
    sistema Domésticas 27 (diseno27/ del repositorio casa); aquí van solo las piezas propias de esta app (c-*). */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; background: var(--fondo); }
@@ -277,11 +277,16 @@ button { -webkit-tap-highlight-color: transparent; }
 .c-ciclo .c-detalle { font: 400 14px/19px var(--font-sans); color: var(--tinta-2); }
 .c-ciclo .c-detalle--aviso { color: var(--aviso); }
 .c-ciclo .c-detalle--neg { color: var(--negativo); }
+/* Tarjeta impar al final (pilas del calefón): ocupa el ancho, con el anillo a la izquierda y el icono a la derecha */
+.c-rejilla > .c-ciclo:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; }
+.c-rejilla > .c-ciclo:last-child:nth-child(odd) .c-arriba { display: contents; }
+.c-rejilla > .c-ciclo:last-child:nth-child(odd) .c-arriba > svg { order: 2; margin-left: auto; align-self: flex-start; color: var(--acento); }
+.c-rejilla > .c-ciclo:last-child:nth-child(odd) > div:last-child { min-width: 0; }
 .d-anillo b { font-variant-numeric: tabular-nums; }
 
 /* Selector de ciclo */
 .c-segmentos { display: flex; margin: 8px 16px 0; }
-.c-segmentos button { flex: 1; padding: 8px 2px; min-width: 0; }
+.c-segmentos button { flex: 1; padding: 8px 0; min-width: 0; }
 
 /* Cepillos lado a lado */
 .c-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 16px 0; }
@@ -769,10 +774,11 @@ const I = {
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   deshacer: '<path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>',
   reloj: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  pila: '<rect x="7" y="5" width="10" height="16" rx="2.5"/><path d="M10 3h4M12 10.5v4M10 12.5h4"/>',
 };
 const ico = (n, t = 24, g = 2) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="${g}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
-const ICONO_CICLO = { gas: 'llama', agua: 'gota', cepillos: 'cepillo', capsula: 'capsula', sabanas: 'cama' };
-const NOMBRE_CICLO = { gas: 'Gas', agua: 'Filtro', cepillos: 'Cepillos', capsula: 'Cápsula', sabanas: 'Sábanas' };
+const ICONO_CICLO = { gas: 'llama', agua: 'gota', cepillos: 'cepillo', capsula: 'capsula', pilas: 'pila', sabanas: 'cama' };
+const NOMBRE_CICLO = { gas: 'Gas', agua: 'Filtro', cepillos: 'Cepillos', capsula: 'Cápsula', pilas: 'Pilas', sabanas: 'Sábanas' };
 
 /* ---------- Estado ---------- */
 let llave = leerLS(CL.llave, null);          // { llave, nombre, id }
@@ -901,10 +907,11 @@ function resumenCiclos(D, h) {
   const cp = C.estadoCepillos(C.ciclo(D.ciclos, 'cepillos'), h, horaDecimal());
   const k = C.estadoCapsula(C.ciclo(D.ciclos, 'capsula'), h);
   const s = C.estadoSabanas(D.rutinas.sabanas, h);
-  return { g, a, cp, k, s };
+  const p = C.estadoPilas(C.ciclo(D.ciclos, 'pilas'), h);
+  return { g, a, cp, k, s, p };
 }
 function tarjetasCiclos(D, h) {
-  const { g, a, cp, k } = resumenCiclos(D, h);
+  const { g, a, cp, k, p } = resumenCiclos(D, h);
   const t = [];
   // Gas
   if (g.activo) {
@@ -927,6 +934,12 @@ function tarjetasCiclos(D, h) {
     const txt = k.quedan <= 0 ? 'Frasco vacío' : (k.quedan === 1 ? 'Queda 1' : 'Quedan ' + k.quedan) + (k.nivel !== 'ok' ? (k.pedida ? ' · receta pedida' : ': pedir receta') : '');
     t.push(['capsula', 'Mi cápsula', anillo(k.avance, k.quedan, k.pedida && tono === 'aviso' ? '' : tono), txt, k.pedida ? '' : tono]);
   } else t.push(['capsula', 'Mi cápsula', anillo(0, '–'), 'Sin frasco registrado', '']);
+  // Pilas del calefón
+  if (p.actual) {
+    const tono = p.quedan <= 7 ? 'neg' : p.quedan <= 14 ? 'aviso' : '';
+    const rep = p.repuestos.length ? ' · repuesto listo' : p.quedan <= 14 ? ' · sin repuesto' : '';
+    t.push(['pilas', 'Pilas del calefón', anillo(p.avance, p.quedan < 0 ? '!' : p.quedan, tono), (p.quedan > 0 ? 'Faltan ' + diasTxt(p.quedan) + ' para el cambio' : p.quedan === 0 ? 'Hoy toca cambiarlas' : 'Vencidas hace ' + diasTxt(-p.quedan)) + rep, tono]);
+  } else t.push(['pilas', 'Pilas del calefón', anillo(0, '–'), p.repuestos.length ? 'Repuesto comprado, sin poner' : 'Sin registros', '']);
   return '<div class="c-rejilla">' + t.map(([id, nombre, an, det, tono]) =>
     `<button class="d-vidrio c-ciclo" data-a="ir-ciclo" data-c="${id}" aria-label="${nombre}: ${esc(det)}"><div class="c-arriba">${an}${ico(ICONO_CICLO[id], 22)}</div><div><div class="c-nombre">${nombre}</div><div class="c-detalle${tono ? ' c-detalle--' + tono : ''}">${esc(det)}</div></div></button>`).join('') + '</div>';
 }
@@ -975,7 +988,7 @@ function estadoSync() {
 function vistaCiclos() {
   const segs = Object.keys(NOMBRE_CICLO).map((c) => `<button data-a="ciclo" data-c="${c}" aria-pressed="${ui.ciclo === c}">${NOMBRE_CICLO[c]}</button>`).join('');
   const D = datos(), h = hoy();
-  const f = { gas: vistaGas, agua: vistaAgua, cepillos: vistaCepillos, capsula: vistaCapsula, sabanas: vistaSabanas }[ui.ciclo] || vistaGas;
+  const f = { gas: vistaGas, agua: vistaAgua, cepillos: vistaCepillos, capsula: vistaCapsula, pilas: vistaPilas, sabanas: vistaSabanas }[ui.ciclo] || vistaGas;
   return `<div class="d-segmentos c-segmentos" role="group" aria-label="Ciclo">${segs}</div>` + f(D, h) + estadoSync();
 }
 
@@ -1095,6 +1108,41 @@ function vistaCapsula(D, h) {
   return html;
 }
 
+function detallePilas(x, p, todo) { return [todo || (x.cantidad && x.cantidad !== p.cantidad) ? C.textoPilas(x.cantidad || p.cantidad, p.tipo) : '', x.marca ? esc(x.marca) : ''].filter(Boolean).join(' · '); }
+function vistaPilas(D, h) {
+  const p = C.estadoPilas(C.ciclo(D.ciclos, 'pilas'), h), rep = p.repuestos.length;
+  const juego = C.textoPilas(p.cantidad, p.tipo);
+  let html;
+  if (!p.actual) {
+    html = heroe('Pilas del calefón', 'Sin registro', [['Pilas', juego], ['Cambio', 'Cada ' + p.duracion + ' meses'], ['Repuesto', rep ? 'Listo' : 'No hay']], null, true);
+    html += `<p class="c-texto">Anota la fecha en que pusiste las pilas en el calefón. Casa cuenta ${p.duracion} meses y avisa antes, para cambiarlas antes de que se agoten.</p>`;
+  } else {
+    const et = p.quedan > 0 ? 'Faltan' : p.quedan === 0 ? 'Cambio' : 'Vencidas hace';
+    html = heroe(et, p.quedan === 0 ? 'Hoy' : diasTxt(Math.abs(p.quedan)), [['Cambiar el', C.fechaCorta(p.cambio)], ['Puestas el', C.fechaCorta(p.actual.puesta)], ['Repuesto', rep ? 'Listo' : 'No hay']], p.avance);
+    if (p.quedan <= 14) {
+      const txt = p.quedan > 0
+        ? (rep ? 'Ya tienes las pilas de repuesto: cámbialas antes del ' + C.fechaLarga(p.cambio, h) + '.' : 'Compra ' + juego + ' para cambiarlas antes del ' + C.fechaLarga(p.cambio, h) + '.')
+        : 'Cambia las pilas y registra la fecha' + (rep ? '.' : ': no hay de repuesto, compra ' + juego + '.');
+      html += `<p class="c-texto${p.quedan <= 7 ? ' c-texto--alerta' : ''}">${txt}</p>`;
+    }
+  }
+  html += `<div class="c-acciones"><button class="d-boton" data-a="hoja" data-h="pil-nuevo">Cambié las pilas</button><button class="d-boton d-boton--discreto" data-a="hoja" data-h="pil-comprar">Compré pilas</button></div>`;
+  html += '<ul class="d-lista d-vidrio" style="margin-top:16px">' +
+    fila({ icono: 'pila', titulo: 'Pilas ' + esc(p.tipo) + ' (LR20)', sub: p.cantidad + ' por cambio', valor: rep ? '<span class="d-chip d-chip--positivo">' + (rep > 1 ? rep + ' de repuesto' : 'Con repuesto') + '</span>' : '<span class="d-chip">Sin repuesto</span>' }) +
+    fila({ icono: 'reloj', titulo: 'Cambiarlas cada', sub: 'Duran de 6 a 12 meses', valor: p.duracion + ' meses', a: 'hoja', attrs: 'data-h="pil-duracion"', chev: true }) + '</ul>';
+  html += seccion('Historial');
+  if (!p.historial.length) html += '<p class="c-texto">Sin pilas registradas. Usa «Cambié las pilas» con la fecha en que las pusiste, o «Compré pilas» si quedan guardadas de repuesto.</p>';
+  else html += '<ul class="d-lista d-vidrio">' + p.historial.map(({ p: x, repuesto, enUso, duraron }) => {
+    const attrs = `data-h="pil-editar" data-id="${esc(x.id)}"`, valor = x.precio ? C.pesos(x.precio) : '';
+    const fecha = (k) => C.fechaCorta(k) + (k.slice(0, 4) !== h.slice(0, 4) ? ' ' + k.slice(0, 4) : '');
+    if (repuesto) return fila({ icono: 'bolsa', titulo: 'Repuesto', sub: ['Compradas el ' + fecha(x.compra), detallePilas(x, p)].filter(Boolean).join(' · '), valor, a: 'hoja', attrs, chev: true });
+    const sub = [enUso ? 'En uso · cambio el ' + fecha(p.cambio) : duraron != null ? 'Duraron ' + diasTxt(duraron) : '', detallePilas(x, p)].filter(Boolean).join(' · ');
+    return fila({ icono: 'pila', titulo: 'Puestas el ' + fecha(x.puesta), sub: sub || null, valor, a: 'hoja', attrs, chev: true });
+  }).join('') + '</ul>';
+  html += '<p class="c-nota">Señales de pilas gastadas: se oye la chispa pero el calefón no enciende, enciende a veces sí y a veces no, o no hace chispa.</p>';
+  return html;
+}
+
 function vistaSabanas(D, h) {
   const r = D.rutinas.sabanas, s = C.estadoSabanas(r, h);
   const et = s.atrasado ? 'Atrasado' : s.esHoy ? 'Hoy' : s.esManana ? 'Mañana' : 'Próximo cambio';
@@ -1144,7 +1192,7 @@ function vistaAjustes() {
     `<li class="d-fila c-ajuste-seg"><span class="d-texto"><strong>Tema</strong></span>${seg('Tema', [['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']], prefs.tema)}</li>` +
     (prefs.skin && prefs.skin !== 'vidrio' ? '' : `<li class="d-fila c-ajuste-seg"><span class="d-texto"><strong>Vidrio</strong></span>${seg('Vidrio', [['claro', 'Claro'], ['tintado', 'Tintado']], prefs.vidrio)}</li>`) + '</ul>';
   html += seccion('Respaldo') + '<ul class="d-lista d-vidrio">' +
-    fila({ icono: 'copiar', titulo: 'Copiar respaldo de Casa', sub: 'Gas, filtro, cepillos, cápsula y sábanas en un texto', a: 'respaldo', chev: true }) + '</ul>' +
+    fila({ icono: 'copiar', titulo: 'Copiar respaldo de Casa', sub: 'Gas, filtro, cepillos, cápsula, pilas y sábanas en un texto', a: 'respaldo', chev: true }) + '</ul>' +
     '<p class="c-nota">Cada cambio queda además en el historial de GitHub, desde donde se puede recuperar cualquier versión.</p>';
   html += `<p class="c-nota">Las versiones nuevas llegan solas al abrir Casa: no hace falta volver a agregarla a la pantalla de inicio. Si borras el icono, se borran la llave y las maletas guardadas en este iPhone (los demás datos siguen en GitHub).</p>`;
   html += `<p class="c-estado">Casa ${C.VERSION} · Domésticas 27</p>`;
@@ -1159,9 +1207,12 @@ const kgChips = (val) => {
     tam.map((n) => `<input type="radio" name="kg" id="kg${n}" value="${n}"${+val === n ? ' checked' : ''}><label for="kg${n}">${n} kg</label>`).join('') + '</div></fieldset>';
 };
 const campoFecha = (nombre, etiqueta, valor, min) => `<label class="c-campo"><span>${etiqueta}</span><input type="date" name="${nombre}" value="${valor || ''}" max="${hoy()}"${min ? ` min="${min}"` : ''} required></label>`;
-const campoPrecio = (v) => `<label class="c-campo"><span>Precio pagado (opcional)</span><div class="c-prefijo"><b>$</b><input type="text" name="precio" inputmode="numeric" autocomplete="off" placeholder="Ej. 24.500" value="${v ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''}"></div></label>`;
+const campoPrecio = (v, ej = '24.500') => `<label class="c-campo"><span>Precio pagado (opcional)</span><div class="c-prefijo"><b>$</b><input type="text" name="precio" inputmode="numeric" autocomplete="off" placeholder="Ej. ${ej}" value="${v ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''}"></div></label>`;
 const pie = (enviar, extra = '') => `<p class="c-error" data-error hidden></p><div class="c-pila"><button class="d-boton">${enviar}</button>${extra}<button type="button" class="d-boton d-boton--discreto" data-a="cerrar">Cancelar</button></div>`;
 const borrarBtn = (que) => `<button type="button" class="d-boton c-boton-peligro" data-a="borrar" data-confirmar="Toca de nuevo para eliminar">Eliminar ${que}</button>`;
+const campoCantidadPilas = (v, tipo) => '<fieldset class="c-campo"><legend>Cantidad</legend><div class="c-chips">' +
+  [1, 2].concat(+v > 2 ? [+v] : []).map((n) => `<input type="radio" name="cantidad" id="pc${n}" value="${n}"${+v === n ? ' checked' : ''}><label for="pc${n}">${C.textoPilas(n, tipo)}</label>`).join('') + '</div></fieldset>';
+const campoMarca = (v) => `<label class="c-campo"><span>Marca (opcional)</span><input type="text" name="marca" maxlength="30" autocomplete="off" autocapitalize="words" placeholder="Ej. Duracell" value="${esc(v || '')}"></label>`;
 
 function contenidoHoja() {
   const D = datos(), h = hoy();
@@ -1175,6 +1226,8 @@ function contenidoHoja() {
       fila({ icono: 'bolsa', titulo: 'Compré un balón de gas', a: 'hoja', attrs: 'data-h="gas-comprar"', chev: true }) +
       fila({ icono: 'gota', titulo: 'Cambié el filtro de agua', a: 'hoja', attrs: 'data-h="agua-nuevo"', chev: true }) +
       fila({ icono: 'cepillo', titulo: 'Cambié un cepillo', a: 'hoja', attrs: 'data-h="cep-nuevo"', chev: true }) +
+      fila({ icono: 'pila', titulo: 'Cambié las pilas del calefón', a: 'hoja', attrs: 'data-h="pil-nuevo"', chev: true }) +
+      fila({ icono: 'bolsa', titulo: 'Compré pilas para el calefón', sub: 'Quedan de repuesto', a: 'hoja', attrs: 'data-h="pil-comprar"', chev: true }) +
       (s.atrasado || s.hoyPendiente ? fila({ icono: 'cama', titulo: 'Cambiaron las sábanas', sub: cap1(C.nombreDia(s.proximo)) + ' ' + C.fechaCorta(s.proximo) + ' · ' + esc(s.turno), a: 'sabanas-marcar', attrs: `data-f="${s.proximo}"` }) : '') +
       fila({ icono: 'capsula', titulo: 'Frasco nuevo de cápsulas', a: 'hoja', attrs: 'data-h="cap-frasco"', chev: true }) + '</ul>' +
       '<div class="c-pila"><button class="d-boton d-boton--discreto" data-a="cerrar">Cerrar</button></div>';
@@ -1207,6 +1260,28 @@ function contenidoHoja() {
     return `<form data-f="${t}"><h2>${x ? 'Editar cepillo' : 'Cepillo nuevo'}</h2>` +
       '<fieldset class="c-campo"><legend>Cepillo</legend><div class="c-chips">' + e.ids.map((id) => `<input type="radio" name="cepillo" id="cp-${id}" value="${id}"${id === cual ? ' checked' : ''}><label for="cp-${id}">${C.NOMBRE_CEPILLO[id]}</label>`).join('') + '</div></fieldset>' +
       campoFecha('fecha', 'Fecha en que se puso', v) + `<p data-nota>Cambio estimado: <b>${C.fechaLarga(est.cambio, h)}</b></p>` + pie(x ? 'Guardar cambios' : 'Registrar cepillo', x ? borrarBtn('registro') : '') + '</form>';
+  }
+  if (t.startsWith('pil-')) {
+    const p = C.estadoPilas(C.ciclo(D.ciclos, 'pilas'), h), res = p.repuestos[0] || null;
+    const ultima = p.historial.length ? p.historial[0].p : null;          // para proponer cantidad y marca conocidas
+    const cant = (ultima && ultima.cantidad) || p.cantidad, marca = ultima ? ultima.marca : '';
+    const prox = (v) => `<p data-nota>Próximo cambio: <b>${C.fechaLarga(C.sumarMeses(v, p.duracion), h)}</b></p>`;
+    if (t === 'pil-nuevo') {
+      if (res) return `<form data-f="pil-nuevo"><h2>Cambié las pilas</h2><p>Se usan las de repuesto compradas el ${C.fechaLarga(res.compra, h)} (${detallePilas(res, p, true)}). Desde esa fecha se cuentan ${p.duracion} meses.</p>` +
+        campoFecha('puesta', 'Fecha en que las pusiste', h, res.compra) + prox(h) + pie('Registrar pilas') + '</form>';
+      return `<form data-f="pil-nuevo"><h2>Pilas nuevas</h2><p>Fecha en que pusiste las pilas en el calefón. El cambio siguiente queda ${p.duracion} meses después.</p>` +
+        campoFecha('puesta', 'Fecha en que las pusiste', h) + prox(h) + campoCantidadPilas(cant, p.tipo) + campoMarca(marca) + campoPrecio('', '5.990') + pie('Registrar pilas') + '</form>';
+    }
+    if (t === 'pil-comprar') return `<form data-f="pil-comprar"><h2>Compré pilas</h2><p>Quedan de repuesto, sin poner, hasta el próximo cambio. Al ponerlas, usa «Cambié las pilas».</p>` +
+      campoFecha('compra', 'Fecha de compra', h) + campoCantidadPilas(cant, p.tipo) + campoMarca(marca) + campoPrecio('', '5.990') + pie('Guardar compra') + '</form>';
+    if (t === 'pil-duracion') return `<form data-f="pil-duracion"><h2>Cambiarlas cada</h2><p>Las pilas alcalinas duran de 6 a 12 meses en un calefón, según el uso. Con 6 meses se cambian antes de que se agoten; si siempre te sobran, puedes alargarlo.</p>` +
+      '<fieldset class="c-campo"><legend>Meses</legend><div class="c-chips">' + C.DURACIONES_PILAS.map((n) => `<input type="radio" name="meses" id="pm${n}" value="${n}"${p.duracion === n ? ' checked' : ''}><label for="pm${n}">${n} meses</label>`).join('') + '</div></fieldset>' +
+      (p.actual ? `<p data-nota>Con las pilas actuales, el cambio queda el <b>${C.fechaLarga(p.cambio, h)}</b>.</p>` : '') + pie('Guardar') + '</form>';
+    const x = p.regs.find((r) => r.id === hoja.id);
+    if (!x) return '<h2>Registro no encontrado</h2>' + pie('Cerrar');
+    if (!x.puesta) return '<form data-f="pil-editar"><h2>Pilas de repuesto</h2>' + campoFecha('compra', 'Fecha de compra', x.compra) + campoCantidadPilas(x.cantidad || p.cantidad, p.tipo) + campoMarca(x.marca) + campoPrecio(x.precio, '5.990') + pie('Guardar cambios', borrarBtn('registro')) + '</form>';
+    return `<form data-f="pil-editar"><h2>${x === p.actual ? 'Pilas en uso' : 'Pilas anteriores'}</h2>` + campoFecha('puesta', 'Fecha en que se pusieron', x.puesta) + (x === p.actual ? prox(x.puesta) : '') +
+      campoCantidadPilas(x.cantidad || p.cantidad, p.tipo) + campoMarca(x.marca) + campoPrecio(x.precio, '5.990') + pie('Guardar cambios', borrarBtn('registro')) + '</form>';
   }
   if (t === 'cap-frasco') {
     const c = C.ciclo(D.ciclos, 'capsula'), f = c.frasco;
@@ -1241,6 +1316,7 @@ function ayuda() {
     '<h3>Filtro de agua</h3><p>Se cambia cada 3 meses calendario desde la fecha en que se puso. Avisa a 14 días y, con más urgencia, a 7.</p>' +
     '<h3>Cepillos</h3><p>Tres lavados al día (7, 13 y 21 h). Lunes, martes y jueves el del mediodía es con el cepillo de la oficina. Cada cepillo se cambia a los 180 lavados o a su máximo de días (70 el de casa, un año el de la oficina), lo que ocurra primero. No hay que anotar cada lavado.</p>' +
     '<h3>Mi cápsula diaria</h3><p>Una cápsula al día. Avisa al quedar 12 y 10 si la receta no está pedida, y con urgencia al quedar 5. «Alcanza hasta» es el último día con cápsula.</p>' +
+    `<h3>Pilas del calefón</h3><p>Pilas D (LR20). Se cambian cada ${C.estadoPilas(C.ciclo(vista('ciclos.json'), 'pilas'), hoy()).duracion} meses calendario desde que se pusieron (se puede cambiar a 9 o 12 en Ciclos → Pilas): las alcalinas duran de 6 a 12 meses en un calefón. Avisa a 14 días y, con más urgencia, a 7, e indica si no hay pilas de repuesto. «Compré pilas» las deja de repuesto, y «Cambié las pilas» usa las de repuesto si hay.</p>` +
     '<h3>Sábanas</h3><p>Cada miércoles, alternando Piti y Emi desde el 7 de octubre de 2026. Un miércoles pasado sin marcar queda como atrasado.</p>' +
     '<h3>Dónde se guarda</h3><p>Cada registro se guarda en GitHub (pablocarvallo/datos) a través de la función domesticas-api, con la llave de este iPhone. Sin conexión, los cambios esperan en el iPhone y se guardan al volver la señal.</p>' +
     '<div class="c-pila"><button class="d-boton d-boton--discreto" data-a="cerrar">Cerrar</button></div>';
@@ -1316,6 +1392,8 @@ function avisar(titulo, sub, error) {
 /* ---------- Acciones ---------- */
 const precioDe = (v) => { const s = String(v || '').replace(/[.\s$]/g, ''); return /^\d+$/.test(s) && +s > 0 ? +s : null; };
 const kgDe = (v) => (+v > 0 ? +v : null);
+const cantidadPilasDe = (f) => { const r = f.querySelector('input[name="cantidad"]:checked'); return r && +r.value > 0 ? +r.value : 2; };
+const marcaDe = (f) => { const s = String((f.marca && f.marca.value) || '').trim().replace(/\s+/g, ' ').slice(0, 30); return s || null; };
 function tomarHoy() {
   const h = hoy();
   if (hacer('ciclos.json', { tipo: 'tomar', dia: h, momento: new Date().toISOString() }, 'cápsula del ' + h)) avisar('Cápsula registrada', 'Se descontó una del frasco');
@@ -1351,7 +1429,7 @@ const ACCIONES = {
     cerrarHoja(); avisar('Balón cerrado');
   },
   borrar() {
-    const ciclo = { gas: 'gas', agua: 'agua', cep: 'cepillos' }[hoja.tipo.split('-')[0]];
+    const ciclo = { gas: 'gas', agua: 'agua', cep: 'cepillos', pil: 'pilas' }[hoja.tipo.split('-')[0]];
     hacer('ciclos.json', { tipo: 'borrar', ciclo, ids: [hoja.id] }, 'elimina registro de ' + ciclo);
     cerrarHoja(); avisar('Registro eliminado');
   },
@@ -1375,7 +1453,8 @@ const ACCIONES = {
       Object.keys(r.archivos).forEach((a) => {
         if (!ARCHIVOS.includes(a)) return;
         const d = r.archivos[a];
-        if (a === 'ciclos.json') ['gas', 'agua', 'cepillos'].forEach((id) => { const c = C.ciclo(d, id); if (c) hacer(a, { tipo: 'reemplazar', ciclo: id, registros: c.registros || [] }, 'restaura ' + id); });
+        if (a === 'ciclos.json') ['gas', 'agua', 'cepillos', 'pilas'].forEach((id) => { const c = C.ciclo(d, id); if (c) hacer(a, { tipo: 'reemplazar', ciclo: id, registros: c.registros || [] }, 'restaura ' + id); });
+        if (a === 'ciclos.json') { const c = C.ciclo(d, 'pilas'); if (c && c.duracion) hacer(a, { tipo: 'duracion', ciclo: 'pilas', meses: c.duracion }, 'restaura duración de las pilas'); }
         if (a === 'ciclos.json') { const c = C.ciclo(d, 'capsula'); if (c && c.frasco) hacer(a, { tipo: 'capsulaImportada', frasco: c.frasco, tomas: c.tomas, historial: c.historial }, 'restaura cápsula'); }
         if (a === 'rutinas.json' && d.sabanas) (d.sabanas.hechos || []).forEach((f) => hacer(a, { tipo: 'sabanas', fecha: f, hecho: true }, 'restaura sábanas'));
       });
@@ -1468,6 +1547,45 @@ const FORMULARIOS = {
   'agua-editar'(f) { guardarAgua(f, hoja.id); },
   'cep-nuevo'(f) { guardarCepillo(f, null); },
   'cep-editar'(f) { guardarCepillo(f, hoja.id); },
+  'pil-nuevo'(f) {
+    const h = hoy(), v = f.puesta.value, p = C.estadoPilas(C.ciclo(vista('ciclos.json'), 'pilas'), h), res = p.repuestos[0] || null;
+    if (!C.esFecha(v) || v > h) return errorHoja('Indica una fecha que no sea futura.');
+    if (res && v < res.compra) return errorHoja('Las pilas de repuesto se compraron el ' + C.fechaLarga(res.compra, h) + '. La fecha no puede ser anterior.');
+    if (p.puestas.some((x) => x.puesta === v)) return errorHoja('Ya hay pilas puestas en esa fecha. Para corregirlas, tócalas en el historial.');
+    const reg = res ? Object.assign({}, res, { puesta: v })
+      : { id: C.nuevoId('p'), compra: v, puesta: v, cantidad: cantidadPilasDe(f), marca: marcaDe(f), precio: precioDe(f.precio.value) };
+    hacer('ciclos.json', { tipo: 'guardar', ciclo: 'pilas', registros: [reg] }, (res ? 'pone las pilas de repuesto del calefón ' : 'pilas nuevas del calefón ') + v);
+    cerrarHoja(); avisar('Pilas registradas', 'Próximo cambio: ' + C.fechaCorta(C.sumarMeses(v, p.duracion)));
+  },
+  'pil-comprar'(f) {
+    const h = hoy(), v = f.compra.value;
+    if (!C.esFecha(v) || v > h) return errorHoja('Indica una fecha de compra que no sea futura.');
+    hacer('ciclos.json', { tipo: 'guardar', ciclo: 'pilas', registros: [{ id: C.nuevoId('p'), compra: v, puesta: null, cantidad: cantidadPilasDe(f), marca: marcaDe(f), precio: precioDe(f.precio.value) }] }, 'compra pilas del calefón ' + v);
+    cerrarHoja(); avisar('Compra registrada', 'Quedan de repuesto');
+  },
+  'pil-editar'(f) {
+    const h = hoy(), p = C.estadoPilas(C.ciclo(vista('ciclos.json'), 'pilas'), h), x = p.regs.find((r) => r.id === hoja.id);
+    if (!x) return cerrarHoja();
+    const n = Object.assign({}, x, { cantidad: cantidadPilasDe(f), marca: marcaDe(f), precio: precioDe(f.precio.value) });
+    if (!x.puesta) {
+      if (!C.esFecha(f.compra.value) || f.compra.value > h) return errorHoja('Indica una fecha de compra que no sea futura.');
+      n.compra = f.compra.value;
+    } else {
+      const v = f.puesta.value;
+      if (!C.esFecha(v) || v > h) return errorHoja('Indica una fecha que no sea futura.');
+      if (p.puestas.some((r) => r.puesta === v && r.id !== x.id)) return errorHoja('Ya hay otras pilas puestas en esa fecha.');
+      if (!x.compra || x.compra === x.puesta || x.compra > v) n.compra = v;      // compradas el mismo día en que se pusieron
+      n.puesta = v;
+    }
+    hacer('ciclos.json', { tipo: 'guardar', ciclo: 'pilas', registros: [n] }, 'corrige pilas del calefón');
+    cerrarHoja(); avisar('Cambios guardados');
+  },
+  'pil-duracion'(f) {
+    const m = +(f.querySelector('input[name="meses"]:checked') || {}).value;
+    if (!C.DURACIONES_PILAS.includes(m)) return errorHoja('Elige cada cuántos meses cambiarlas.');
+    hacer('ciclos.json', { tipo: 'duracion', ciclo: 'pilas', meses: m }, 'pilas del calefón cada ' + m + ' meses');
+    cerrarHoja(); avisar('Duración guardada', 'Pilas cada ' + m + ' meses');
+  },
   'cap-frasco'(f) {
     const n = parseInt(f.cantidad.value, 10);
     if (!(n >= 1 && n <= 999)) return errorHoja('Indica cuántas cápsulas, de 1 a 999.');
@@ -1537,6 +1655,11 @@ function alCambiarCampo(ev) {
   const nota = f.querySelector('[data-nota]'); if (!nota) return;
   const D = vista('ciclos.json'), h = hoy();
   if (f.dataset.f.startsWith('agua') && C.esFecha(f.fecha.value)) nota.innerHTML = 'Próximo cambio: <b>' + C.fechaLarga(C.sumarMeses(f.fecha.value, 3), h) + '</b>';
+  if (f.dataset.f.startsWith('pil') && f.puesta && C.esFecha(f.puesta.value)) nota.innerHTML = 'Próximo cambio: <b>' + C.fechaLarga(C.sumarMeses(f.puesta.value, C.estadoPilas(C.ciclo(D, 'pilas'), h).duracion), h) + '</b>';
+  if (f.dataset.f === 'pil-duracion' && ev.target.name === 'meses') {
+    const p = C.estadoPilas(C.ciclo(D, 'pilas'), h);
+    if (p.actual) nota.innerHTML = 'Con las pilas actuales, el cambio queda el <b>' + C.fechaLarga(C.sumarMeses(p.actual.puesta, +ev.target.value), h) + '</b>.';
+  }
   if (f.dataset.f.startsWith('cep') && C.esFecha(f.fecha.value)) nota.innerHTML = 'Cambio estimado: <b>' + C.fechaLarga(C.cambioCepillo(C.ciclo(D, 'cepillos'), f.cepillo.value, f.fecha.value).cambio, h) + '</b>';
   if (f.dataset.f === 'cap-dia' && C.esFecha(f.dia.value)) {
     const toma = C.tomaDel(C.ciclo(D, 'capsula'), f.dia.value);
@@ -1552,7 +1675,7 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarHo
 const PESTANAS = [['hoy', 'casa', 'Hoy'], ['ciclos', 'ciclos', 'Ciclos'], ['maletas', 'maleta', 'Maletas'], ['ajustes', 'ajustes', 'Ajustes']];
 function cabecera() {
   const h = hoy();
-  const t = { hoy: [cap1(C.nombreDia(h)) + ' ' + (+h.slice(8)) + ' de ' + C.fechaLarga(h, h).split(' de ')[1], 'Casa'], ciclos: ['Gas, filtro, cepillos, cápsula y sábanas', 'Ciclos'], ajustes: ['Casa ' + C.VERSION, 'Ajustes'] }[ui.tab];
+  const t = { hoy: [cap1(C.nombreDia(h)) + ' ' + (+h.slice(8)) + ' de ' + C.fechaLarga(h, h).split(' de ')[1], 'Casa'], ciclos: ['Gas, filtro, cepillos, cápsula, pilas y sábanas', 'Ciclos'], ajustes: ['Casa ' + C.VERSION, 'Ajustes'] }[ui.tab];
   if (!t) return '';
   return `<div><span class="d-antetitulo">${t[0]}</span><h1>${t[1]}</h1></div><div class="d-acciones"><button class="d-boton-circular" data-a="ayuda" aria-label="Ayuda">${ico('ayuda', 20)}</button></div>`;
 }

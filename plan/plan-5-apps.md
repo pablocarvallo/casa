@@ -51,7 +51,7 @@ El token de GitHub vive solo como secreto de la función y de las tareas. El iPh
 | `movimientos/AAAA-MM.json` | Un archivo por mes: id, fecha, hora, cuenta, comercio, monto, tipo (compra, abono, cuota, devolución, aporte), categoría, origen (aviso o a mano), número del aviso |
 | `pagos.json` | Plantilla de pagos del mes («A inicios de mes», «A mitad de mes») y estado por mes; un pago se marca solo si llega el cargo que coincide |
 | `creditos.json` | Créditos de consumo y cuotas pagadas, ingresados a mano; hipotecario aparte, en UF |
-| `ciclos.json` | Gas, filtro, cepillos y cápsula: inicio, regla (días o consumo), umbrales de aviso e historial |
+| `ciclos.json` | Gas, filtro, cepillos, cápsula y pilas del calefón: inicio, regla (días, meses o consumo), umbrales de aviso e historial |
 | `rutinas.json` | Sábanas (miércoles alternados desde el 7 oct 2026, Piti) |
 | `maletas.json` | Maletas y objetos (los dibujos e imágenes quedan en `maletas/`) |
 | `regalos/comun.json`, `regalos/<persona>.json` | Regalos: cumpleaños y ocasiones comunes; regalos y presupuestos de cada persona; fotos en `regalos/fotos/<persona>/<id>.json` y links personales en `regalos/enlaces.json` |

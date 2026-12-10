@@ -1,7 +1,7 @@
 {
   "nombre": "Apps domésticas",
   "version_catalogo": 2,
-  "revisado": "2026-12-08",
+  "revisado": "2026-12-10",
   "propietario_github": "pablocarvallo",
   "documento_diseno": "claude/sistema-de-diseno-domesticas.md (Project App Domésticas)",
   "decisiones": {
@@ -1118,8 +1118,8 @@
         ],
         "url": "https://pablocarvallo.github.io/casa/app/",
         "carpeta": "app/",
-        "estado": "Versión 1.2.1 (7 dic 2026): tarjeta principal blanca con borde grueso en el skin Blanco y negro. Versión 1.2.0 (7 dic 2026): skin Blanco y negro. Versión 1.1.0 (26 nov 2026): skin Vidrio o Tinta electrónica en Ajustes → Apariencia; las hojas se cierran arrastrándolas hacia abajo (1.0.4). Publicada el 24 nov 2026; convive un mes con Panel Casa y las apps de la casa.",
-        "datos": "ciclos.json y rutinas.json en pablocarvallo/datos, a través de domesticas-api con llave de dispositivo. Maletas sigue con sus datos en el iPhone (la app Maletas va dentro de Casa).",
+        "estado": "Versión 1.3.0 (10 dic 2026): pilas del calefón (2 pilas D) como sexto ciclo, en Hoy, Ciclos → Pilas y el botón +: fecha en que se pusieron, compra de pilas de repuesto, marca y precio; cambio a los 6 meses (ajustable a 9 o 12) y avisos a 14 y 7 días que dicen si no hay repuesto. Versión 1.2.1 (7 dic 2026): tarjeta principal blanca con borde grueso en el skin Blanco y negro. Versión 1.2.0 (7 dic 2026): skin Blanco y negro. Versión 1.1.0 (26 nov 2026): skin Vidrio o Tinta electrónica en Ajustes → Apariencia; las hojas se cierran arrastrándolas hacia abajo (1.0.4). Publicada el 24 nov 2026; convive un mes con Panel Casa y las apps de la casa.",
+        "datos": "ciclos.json (gas, filtro, cepillos, cápsula y pilas del calefón) y rutinas.json en pablocarvallo/datos, a través de domesticas-api con llave de dispositivo. Maletas sigue con sus datos en el iPhone (la app Maletas va dentro de Casa).",
         "diseno": "Domésticas 27 (diseno27/ en este repositorio; herramientas/aplicar-diseno27.py). Skins Vidrio, Tinta electrónica y Blanco y negro (diseno27/skins.css)."
       },
       {

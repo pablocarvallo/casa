@@ -7,18 +7,20 @@ antiguas (desde el 24 nov 2026); Panel Casa sigue en `https://pablocarvallo.gith
 ## Pestañas
 
 - **Hoy**: lo que hay que atender, de lo más urgente a lo menos, con botones para marcar la cápsula de hoy y las
-  sábanas; los cuatro ciclos con su anillo de avance; sábanas y maletas.
-- **Ciclos**: detalle de gas, filtro, cepillos, cápsula y sábanas, con su historial y sus acciones.
+  sábanas; los cinco ciclos con su anillo de avance (gas, filtro, cepillos, cápsula y pilas del calefón); sábanas y
+  maletas.
+- **Ciclos**: detalle de gas, filtro, cepillos, cápsula, pilas del calefón y sábanas, con su historial y sus acciones.
 - **Maletas**: la app Maletas (`/maletas/`) dentro de Casa, con su estilo ilustrado. Sus datos quedan en el iPhone,
   como hoy; todavía no se guardan en GitHub.
 - **Ajustes**: conexión con GitHub, traer los respaldos de las apps antiguas, skin (Vidrio, Tinta electrónica o Blanco y negro), tema y
   vidrio, respaldo.
 
-El botón **+** abre los registros rápidos (cápsula, abrir o comprar balón, filtro, cepillo, sábanas, frasco nuevo).
+El botón **+** abre los registros rápidos (cápsula, abrir o comprar balón, filtro, cepillo, pilas del calefón, sábanas,
+frasco nuevo).
 
 ## Datos
 
-Gas, filtro, cepillos y cápsula van en `ciclos.json`, y sábanas en `rutinas.json`, en el repositorio privado
+Gas, filtro, cepillos, cápsula y pilas del calefón van en `ciclos.json`, y sábanas en `rutinas.json`, en el repositorio privado
 pablocarvallo/datos. La app los lee y guarda a través de domesticas-api (`/api/datos`) con la llave de cada iPhone.
 
 - Cada registro es un cambio (`calculos.js` → `aplicar`). Se aplica al tiro en pantalla y queda en una cola en el
@@ -52,6 +54,11 @@ original):
   180 lavados o a 70 días (casa) o 365 (oficina), lo primero.
 - Cápsula: una al día; avisos a 12 y 10 sin receta pedida, crítico a 5.
 - Sábanas: cada miércoles, Piti y Emi alternados desde el 7 oct 2026.
+- Pilas del calefón (desde la 1.3.0, 10 dic 2026): 2 pilas D (LR20); se cambian a los 6 meses calendario desde que se
+  pusieron (ajustable a 9 o 12 en Ciclos → Pilas, campo `duracion` del ciclo `pilas`); avisos a 14 y 7 días, que dicen
+  si no hay pilas de repuesto. Cada registro es `{ id, compra, puesta, cantidad, marca, precio }`; sin `puesta` son
+  pilas de repuesto, compradas y sin poner. «Cambié las pilas» usa la de repuesto más antigua si hay. Las alcalinas
+  duran de 6 a 12 meses en un calefón (guía de Sodimac sobre pilas para calefont).
 
 ## Mantener
 
