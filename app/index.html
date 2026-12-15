@@ -752,7 +752,7 @@ import * as C from './calculos.js';
 
 const API = 'https://domesticas-api.vercel.app';
 const ARCHIVOS = ['ciclos.json', 'rutinas.json'];
-const CL = { llave: 'casa27.llave', datos: 'casa27.datos', cola: 'casa27.cola', prefs: 'casa27.prefs', sync: 'casa27.sync', ui: 'casa27.ui' };
+const CL = { llave: 'casa27.llave', datos: 'casa27.datos', cola: 'casa27.cola', prefs: 'casa27.prefs', sync: 'casa27.sync', ui: 'casa27.ui', finanzas: 'casa27.finanzas' };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -796,6 +796,7 @@ let cola = leerLS(CL.cola, []);              // cambios aún sin guardar en GitH
 let prefs = leerLS(CL.prefs, { tema: 'auto', vidrio: 'claro', skin: 'vidrio' });
 if (!prefs.skin) prefs.skin = 'vidrio';
 let sync = leerLS(CL.sync, { at: 0 });
+let fin = leerLS(CL.finanzas, null);         // lo último leído de Finanzas: { leido, mes, definida, saldo, bip, error?, intento? }
 let ui = Object.assign({ tab: 'hoy', ciclo: 'gas' }, leerLS(CL.ui, {}));
 if (ui.tab === 'maletas') ui.tab = 'hoy';
 let hoja = null;                             // { tipo, … }
@@ -873,6 +874,33 @@ function sincronizar(releer) {
   })();
   return enCurso;
 }
+/* ---------- Finanzas (solo lectura): saldo de la cuenta Copec y cobros de bip! del mes ---------- */
+// Casa lee cuentas.json y movimientos/AAAA-MM.json con la misma llave del iPhone (permiso «leer») y no escribe nada allá.
+// Lo leído queda en el iPhone para verlo sin conexión. Los movimientos que Finanzas aún no guardó en GitHub no se ven aquí.
+let finEnCurso = null;
+function vinculo() { return llave && fin && fin.leido ? { definida: fin.definida, saldo: fin.saldo, bip: fin.bip } : null; }
+function leerFinanzas(edadMax) {
+  if (!llave) return Promise.resolve();
+  if (finEnCurso) return finEnCurso;
+  const h = hoy(), mes = h.slice(0, 7);
+  if (fin && fin.mes === mes && Date.now() - Math.max(fin.leido || 0, fin.intento || 0) < edadMax) return Promise.resolve();
+  finEnCurso = (async () => {
+    try {
+      const cuentas = (await api('GET', '/api/datos?archivo=cuentas.json')).contenido || null;
+      const partes = await Promise.all(C.mesesDeLectura(cuentas, h).map((m) =>
+        api('GET', '/api/datos?archivo=' + encodeURIComponent('movimientos/' + m + '.json')).then((r) => (Array.isArray(r.contenido) ? r.contenido : []))));
+      const v = C.vinculoCopec(cuentas, [].concat(...partes), h);
+      fin = { leido: Date.now(), mes, definida: v.definida, saldo: v.saldo, bip: v.bip };
+    } catch (e) {
+      fin = Object.assign({}, fin || {}, { error: e.status === 401 ? 'La llave de este iPhone ya no es válida.' : e.status ? e.message : 'Sin conexión', intento: Date.now() });
+    } finally {
+      guardarLS(CL.finanzas, fin);
+      finEnCurso = null;
+      if (!hoja) render();
+    }
+  })();
+  return finEnCurso;
+}
 function releerSiHaceFalta() {
   const viejo = ARCHIVOS.some((a) => !srv[a] || Date.now() - (srv[a].leido || 0) > 30000);
   if (llave && (viejo || cola.length)) sincronizar(viejo);
@@ -917,7 +945,7 @@ function resumenCiclos(D, h) {
   const k = C.estadoCapsula(C.ciclo(D.ciclos, 'capsula'), h);
   const s = C.estadoSabanas(D.rutinas.sabanas, h);
   const p = C.estadoPilas(C.ciclo(D.ciclos, 'pilas'), h);
-  const co = C.estadoCopec(C.ciclo(D.ciclos, 'copec'), h);
+  const co = C.estadoCopec(C.ciclo(D.ciclos, 'copec'), h, vinculo());
   return { g, a, cp, k, s, p, co };
 }
 function tarjetasCiclos(D, h) {
@@ -1158,33 +1186,51 @@ function vistaPilas(D, h) {
   return html;
 }
 
+// Lo que se dice bajo el cuadro principal sobre el saldo de Finanzas
+function notaSaldo() {
+  if (!llave) return 'Conecta este iPhone en Ajustes para ver aquí el saldo de la cuenta Copec de Finanzas y descontar los cobros de bip!.';
+  if (!fin || !fin.leido) return finEnCurso ? 'Leyendo el saldo de Finanzas…' : 'Todavía no se pudo leer Finanzas' + (fin && fin.error ? ': ' + fin.error.toLowerCase().replace(/\.$/, '') : '') + '.';
+  if (!fin.definida) return 'En Finanzas, la cuenta Copec Pay aún no tiene saldo. Anota su saldo inicial allá y aparecerá aquí.';
+  return 'Saldo de la cuenta Copec en Finanzas, leído ' + hace(fin.leido) + '.' + (fin.error ? ' No se pudo actualizar ahora (' + fin.error.toLowerCase().replace(/\.$/, '') + ').' : '');
+}
 function vistaCopec(D, h) {
-  const e = C.estadoCopec(C.ciclo(D.ciclos, 'copec'), h), mes = C.nombreMes(e.mes);
-  const fecha = (k) => C.fechaCorta(k);
+  const v = vinculo(), e = C.estadoCopec(C.ciclo(D.ciclos, 'copec'), h, v), mes = C.nombreMes(e.mes);
+  const fecha = (k) => C.fechaCorta(k), ok = !!(v && v.definida && v.saldo != null);
+  const dif = ok ? v.saldo - e.pendiente : 0;
   let html;
-  if (!e.n) {
+  if (ok) {
+    // Cuadro principal con el saldo de la cuenta Copec, lo que falta por pagar y cuánto sobra o falta
+    html = heroe('Saldo cuenta Copec', C.pesos(v.saldo), [['Pendiente', C.pesos(e.pendiente)], [dif >= 0 ? 'Sobra' : 'Falta', C.pesos(Math.abs(dif))]].concat(e.n ? [['Pagos', e.npag + ' de ' + e.n]] : []), e.n ? e.avance : null);
+    if (dif < 0) html += `<p class="c-texto c-texto--alerta">Faltan ${C.pesos(-dif)} en la cuenta para cubrir lo pendiente de ${mes}.</p>`;
+  } else if (!e.n) {
     html = heroe('Pagos Copec', 'Sin pagos', [['Mes', cap1(mes)]], null, true) + '<p class="c-texto">Agrega los cargos mensuales de tu cuenta Copec Pay (bip!, suscripciones). Cada mes aparecen con su casilla para marcarlos al pagarse.</p>';
   } else if (!e.pendientes) {
     html = heroe('Pagos de ' + mes, 'Todo pagado', [['Pagado', C.pesos(e.pagado)], ['Pagos', e.npag + ' de ' + e.n]], 1, true);
   } else {
     html = heroe('Falta pagar en ' + mes, C.pesos(e.pendiente), [['Pagado', C.pesos(e.pagado)], ['Total', C.pesos(e.total)], ['Pagos', e.npag + ' de ' + e.n]], e.avance);
-    if (e.vencidos) html += `<p class="c-texto c-texto--alerta">${e.vencidos === 1 ? 'Hay 1 pago vencido sin marcar.' : 'Hay ' + e.vencidos + ' pagos vencidos sin marcar.'}</p>`;
   }
+  if (e.vencidos) html += `<p class="c-texto c-texto--alerta">${e.vencidos === 1 ? 'Hay 1 pago vencido sin marcar.' : 'Hay ' + e.vencidos + ' pagos vencidos sin marcar.'}</p>`;
+  html += `<p class="c-nota" data-saldo>${esc(notaSaldo())}</p>`;
   html += '<div class="c-acciones"><button class="d-boton" data-a="hoja" data-h="cop-nuevo">Agregar pago</button>' +
-    (e.npag ? '<button class="d-boton d-boton--discreto" data-a="pagos-limpiar" data-confirmar="Toca de nuevo para desmarcar todos">Desmarcar todos</button>' : '') + '</div>';
+    (llave ? '<button class="d-boton d-boton--discreto" data-a="copec-leer">Actualizar saldo</button>' : '') +
+    (e.marcas ? '<button class="d-boton d-boton--discreto" data-a="pagos-limpiar" data-confirmar="Toca de nuevo para desmarcar todos">Desmarcar todos</button>' : '') + '</div>';
   if (e.n) {
     html += seccion('Pagos de ' + mes) + '<ul class="d-lista d-vidrio">' + e.pagos.map((p) => {
-      const sub = p.pagado ? 'Pagado el ' + fecha(p.fechaPago)
+      const cobros = p.ncobros + ' ' + C.plural(p.ncobros, 'cobro', 'cobros');
+      const sub = p.enlazado && !p.pagado ? (p.cobrado == null ? 'En curso · sin leer los cobros de Finanzas' : p.cobrado ? 'Cargado ' + C.pesos(p.cobrado) + ' de ' + C.pesos(p.x.monto) + ' · ' + cobros : 'En curso · sin cobros este mes')
+        : p.auto ? 'Cargado completo el ' + fecha(p.fechaPago) + ' · ' + cobros
+        : p.pagado ? 'Pagado el ' + fecha(p.fechaPago)
         : p.estado === 'vencido' ? '<span class="c-aviso">Venció hace ' + diasTxt(-p.dias) + '</span>'
         : p.estado === 'hoy' ? '<span class="c-hoy">Vence hoy</span>'
         : p.estado === 'pronto' ? 'Vence ' + (p.dias === 1 ? 'mañana' : 'en ' + diasTxt(p.dias))
         : 'Vence el ' + C.nombreDia(p.vence) + ' ' + fecha(p.vence);
+      const valor = p.enlazado && !p.pagado ? p.restante : p.x.monto;
       return `<li class="d-fila${p.pagado ? ' c-pago--hecho' : ''}"><button class="c-fila c-pago-cuerpo" data-a="hoja" data-h="cop-editar" data-id="${esc(p.x.id)}" aria-label="Editar ${esc(p.x.nombre)}">` +
-        `<span class="d-cuadro">${p.x.dia}</span><span class="d-texto"><strong>${esc(p.x.nombre)}</strong><span>${sub}</span></span><span class="d-valor">${C.pesos(p.x.monto)}</span></button>` +
+        `<span class="d-cuadro">${p.x.dia}</span><span class="d-texto"><strong>${esc(p.x.nombre)}</strong><span>${sub}</span></span><span class="d-valor">${C.pesos(valor)}</span></button>` +
         `<button class="c-check" data-a="pago-alternar" data-id="${esc(p.x.id)}" aria-pressed="${p.pagado}" aria-label="${p.pagado ? 'Desmarcar' : 'Marcar como pagado'}: ${esc(p.x.nombre)}">${ico('check', 22, 3)}</button></li>`;
     }).join('') + '</ul>';
   }
-  html += '<p class="c-nota">Cada mes empieza sin marcas y los meses anteriores quedan guardados. Toca un pago para cambiar su nombre, día o monto. Si el mes es más corto que el día indicado, vence su último día.</p>';
+  html += '<p class="c-nota">Cada mes empieza sin marcas y los meses anteriores quedan guardados. Toca un pago para cambiar su nombre, día o monto. Si el mes es más corto que el día indicado, vence su último día. bip! baja solo con los cobros de bip! de la cuenta Copec en Finanzas y se marca al completar su monto; las demás compras de esa cuenta solo cambian el saldo.</p>';
   return html;
 }
 
@@ -1373,7 +1419,7 @@ function ayuda() {
     '<h3>Cepillos</h3><p>Tres lavados al día (7, 13 y 21 h). Lunes, martes y jueves el del mediodía es con el cepillo de la oficina. Cada cepillo se cambia a los 180 lavados o a su máximo de días (70 el de casa, un año el de la oficina), lo que ocurra primero. No hay que anotar cada lavado.</p>' +
     '<h3>Mi cápsula diaria</h3><p>Una cápsula al día. Avisa al quedar 12 y 10 si la receta no está pedida, y con urgencia al quedar 5. «Alcanza hasta» es el último día con cápsula.</p>' +
     `<h3>Pilas del calefón</h3><p>Pilas D (LR20). Se cambian cada ${C.estadoPilas(C.ciclo(vista('ciclos.json'), 'pilas'), hoy()).duracion} meses calendario desde que se pusieron (se puede cambiar a 9 o 12 en Ciclos → Pilas): las alcalinas duran de 6 a 12 meses en un calefón. Avisa a 14 días y, con más urgencia, a 7, e indica si no hay pilas de repuesto. «Compré pilas» las deja de repuesto, y «Cambié las pilas» usa las de repuesto si hay.</p>` +
-    '<h3>Pagos Copec</h3><p>Los cargos mensuales de la cuenta Copec Pay (bip!, suscripciones), cada uno con su día y su monto. Se marcan al pagarse; cada mes empieza sin marcas y los meses anteriores quedan guardados. Se pueden agregar, editar y quitar pagos tocándolos. Si el mes es más corto que el día indicado, el pago vence su último día.</p>' +
+    '<h3>Pagos Copec</h3><p>Los cargos mensuales de la cuenta Copec Pay (bip!, suscripciones), cada uno con su día y su monto. Se marcan al pagarse; cada mes empieza sin marcas y los meses anteriores quedan guardados. Se pueden agregar, editar y quitar pagos tocándolos. Si el mes es más corto que el día indicado, el pago vence su último día. Con el iPhone conectado, el cuadro principal muestra el saldo de la cuenta Copec que lleva Finanzas, lo pendiente de pago y cuánto sobra o falta. bip! baja solo con los cobros de bip! de esa cuenta durante el mes y se marca pagado al completar su monto; las demás compras de la cuenta solo cambian el saldo. Casa solo lee Finanzas: no escribe nada allá.</p>' +
     '<h3>Sábanas</h3><p>Cada miércoles, alternando Piti y Emi desde el 7 de octubre de 2026. Un miércoles pasado sin marcar queda como atrasado.</p>' +
     '<h3>Dónde se guarda</h3><p>Cada registro se guarda en GitHub (pablocarvallo/datos) a través de la función domesticas-api, con la llave de este iPhone. Sin conexión, los cambios esperan en el iPhone y se guardan al volver la señal.</p>' +
     '<div class="c-pila"><button class="d-boton d-boton--discreto" data-a="cerrar">Cerrar</button></div>';
@@ -1491,11 +1537,14 @@ const ACCIONES = {
     cerrarHoja(); avisar('Registro eliminado');
   },
   'pago-alternar'(el) {
-    const mes = hoy().slice(0, 7), on = el.getAttribute('aria-pressed') !== 'true';
-    const x = C.estadoCopec(C.ciclo(vista('ciclos.json'), 'copec'), hoy()).pagos.map((p) => p.x).find((r) => r.id === el.dataset.id);
-    if (!x) return;
-    hacer('ciclos.json', { tipo: 'pago', mes, pago: x.id, fecha: hoy(), pagado: on }, (on ? 'pago de ' : 'desmarca pago de ') + x.nombre + ' ' + mes);
+    const mes = hoy().slice(0, 7);
+    const p = C.estadoCopec(C.ciclo(vista('ciclos.json'), 'copec'), hoy(), vinculo()).pagos.find((r) => r.x.id === el.dataset.id);
+    if (!p) return;
+    const on = !p.pagado;
+    // Desmarcar un bip! que se completó solo deja la marca «no» para que no vuelva a marcarse
+    hacer('ciclos.json', { tipo: 'pago', mes, pago: p.x.id, fecha: hoy(), pagado: on, anular: !on && p.completo }, (on ? 'pago de ' : 'desmarca pago de ') + p.x.nombre + ' ' + mes);
   },
+  'copec-leer'() { leerFinanzas(0).then(() => avisar(fin && fin.error && !(fin.intento < fin.leido) ? 'No se pudo leer Finanzas' : 'Saldo actualizado', fin && fin.error ? fin.error : 'Desde Finanzas')); },
   'pagos-limpiar'() {
     const mes = hoy().slice(0, 7);
     if (hacer('ciclos.json', { tipo: 'limpiarMes', mes }, 'desmarca los pagos Copec de ' + mes)) avisar('Pagos desmarcados', cap1(C.nombreMes(mes)));
@@ -1503,8 +1552,8 @@ const ACCIONES = {
   pref(el) {
     prefs[el.dataset.k] = el.dataset.v; guardarLS(CL.prefs, prefs); aplicarPrefs(); render();
   },
-  actualizar() { sincronizar(true).then(() => avisar(sync.error ? 'No se pudo actualizar' : 'Al día', sync.error || 'Datos traídos desde GitHub')); },
-  desconectar() { llave = null; guardarLS(CL.llave, null); sync = { at: 0 }; guardarLS(CL.sync, sync); render(); avisar('iPhone desconectado'); },
+  actualizar() { leerFinanzas(0); sincronizar(true).then(() => avisar(sync.error ? 'No se pudo actualizar' : 'Al día', sync.error || 'Datos traídos desde GitHub')); },
+  desconectar() { llave = null; guardarLS(CL.llave, null); fin = null; guardarLS(CL.finanzas, null); sync = { at: 0 }; guardarLS(CL.sync, sync); render(); avisar('iPhone desconectado'); },
   respaldo() {
     const texto = JSON.stringify({ app: 'casa', version: 1, fecha: new Date().toISOString(), archivos: { 'ciclos.json': vista('ciclos.json'), 'rutinas.json': vista('rutinas.json') } });
     const ok = () => avisar('Respaldo copiado', 'Pégalo en Notas para guardarlo');
@@ -1553,6 +1602,7 @@ const FORMULARIOS = {
       guardarLS(CL.llave, llave);
       sync = { at: 0 };
       await sincronizar(true);
+      leerFinanzas(0);
       render();
       avisar('iPhone conectado', sync.error || 'Los datos se guardan en GitHub');
     } catch (e) {
@@ -1800,7 +1850,8 @@ aplicarPrefs();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { aplicarPrefs(); });
 render();
 releerSiHaceFalta();
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); releerSiHaceFalta(); buscarVersionNueva(); } });
+leerFinanzas(60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); releerSiHaceFalta(); leerFinanzas(60000); buscarVersionNueva(); } });
 
 // Actualización sin reinstalar: al abrir o volver a Casa se compara la versión publicada con la que está corriendo.
 // Si cambió, se recarga la página (los cambios sin guardar quedan en la cola del iPhone). Una vez por versión, para
@@ -1819,8 +1870,8 @@ async function buscarVersionNueva() {
   } catch (e) {}
 }
 buscarVersionNueva();
-window.addEventListener('online', () => sincronizar(false));
-setInterval(() => { if (document.visibilityState === 'visible' && !hoja) render(); }, 60000);
+window.addEventListener('online', () => { sincronizar(false); leerFinanzas(60000); });
+setInterval(() => { if (document.visibilityState === 'visible' && !hoja) { render(); leerFinanzas(300000); } }, 60000);
 let ultimoY = 0;
 window.addEventListener('scroll', () => {
   const y = window.scrollY, ver = y > 46;

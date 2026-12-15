@@ -2,9 +2,10 @@
 // (node --test app/pruebas/*.test.js). Las reglas son las mismas de las apps Balón de gas, Mi cápsula diaria,
 // Filtro de agua, Cepillos y Sábanas, para que los números coincidan durante el mes de convivencia.
 // Los datos viven en pablocarvallo/datos: ciclos.json (gas, filtro, cepillos, cápsula, pilas del calefón y pagos
-// Copec) y rutinas.json (sábanas).
+// Copec) y rutinas.json (sábanas). De Finanzas, Casa solo lee cuentas.json y movimientos/AAAA-MM.json (saldo de la cuenta
+// Copec Pay y cobros de bip! del mes): no escribe nada allá.
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 
 /* ---------- Fechas: claves «AAAA-MM-DD» en la hora del iPhone (Chile) ---------- */
 const pad = (n) => (n < 10 ? '0' : '') + n;
@@ -140,22 +141,86 @@ export function vencimientoCopec(mes, dia) {
   const p = String(mes).split('-'), ultimo = new Date(Date.UTC(+p[0], +p[1], 0)).getUTCDate();
   return p[0] + '-' + p[1] + '-' + pad(Math.min(Math.max(1, +dia || 1), ultimo));
 }
-export function estadoCopec(c, hoy) {
+// bip! (id «bip») se carga de a poco durante el mes con cobros en la cuenta Copec Pay de Finanzas: cada cobro de tipo compra
+// cuyo comercio diga «bip» baja lo que falta de su monto. Al sumar el monto, se marca pagado solo con el día en que se
+// completó. Mientras falte no cuenta como vencido (estado «curso»). Si el usuario lo desmarca estando completo, la marca
+// queda como «no» y se respeta; «Desmarcar todos» borra también esas marcas. Otras compras de la cuenta no aparecen en la
+// lista: solo cambian el saldo.
+export const ID_BIP = 'bip';
+export const esBip = (x) => !!x && x.id === ID_BIP;
+export const NO_MARCADO = 'no';
+// vinculo: lo que devuelve vinculoCopec; solo sirve el de bip! si es del mismo mes
+export function estadoCopec(c, hoy, vinculo) {
   const base = c || ciclo(PLANTILLAS['ciclos.json'], 'copec');
   const mes = hoy.slice(0, 7), marcas = (base.pagados && base.pagados[mes]) || {};
+  const bip = vinculo && vinculo.bip && vinculo.bip.mes === mes ? vinculo.bip : null;
   const pagos = ((base && base.registros) || []).filter((r) => r && r.id && r.nombre && +r.dia >= 1 && +r.dia <= 31 && +r.monto >= 0)
     .sort((a, b) => (a.dia - b.dia) || String(a.nombre).localeCompare(String(b.nombre), 'es') || (a.id < b.id ? -1 : 1))
     .map((x) => {
-      const vence = vencimientoCopec(mes, x.dia), fechaPago = esFecha(marcas[x.id]) ? marcas[x.id] : null, d = dias(hoy, vence);
-      const estado = fechaPago ? 'pagado' : d < 0 ? 'vencido' : d === 0 ? 'hoy' : d <= 3 ? 'pronto' : 'pendiente';
-      return { x, vence, fechaPago, pagado: !!fechaPago, dias: d, estado };
+      const vence = vencimientoCopec(mes, x.dia), marca = marcas[x.id], manual = esFecha(marca) ? marca : null, anulado = marca === NO_MARCADO, d = dias(hoy, vence);
+      const enlazado = esBip(x);
+      let cobrado = null, ncobros = 0, fechaAuto = null;
+      if (enlazado && bip) {
+        cobrado = bip.total; ncobros = bip.n;
+        if (x.monto > 0) { let s = 0; for (const k of bip.cobros || []) { s += k.monto; if (s >= x.monto) { fechaAuto = k.fecha; break; } } }
+      }
+      const auto = !manual && !anulado && !!fechaAuto, fechaPago = manual || (auto ? fechaAuto : null);
+      const restante = fechaPago ? 0 : enlazado ? Math.max(0, x.monto - (cobrado || 0)) : x.monto;
+      const estado = fechaPago ? 'pagado' : enlazado ? 'curso' : d < 0 ? 'vencido' : d === 0 ? 'hoy' : d <= 3 ? 'pronto' : 'pendiente';
+      return { x, vence, fechaPago, pagado: !!fechaPago, manual: !!manual, auto, anulado, completo: !!fechaAuto, dias: d, estado, enlazado, cobrado, ncobros, restante };
     });
-  const total = pagos.reduce((s, p) => s + p.x.monto, 0), pagado = pagos.filter((p) => p.pagado).reduce((s, p) => s + p.x.monto, 0);
+  const total = pagos.reduce((s, p) => s + p.x.monto, 0), pendiente = pagos.reduce((s, p) => s + p.restante, 0), pagado = total - pendiente;
   const npag = pagos.filter((p) => p.pagado).length;
   return {
-    mes, pagos, n: pagos.length, npag, pendientes: pagos.length - npag, total, pagado, pendiente: total - pagado,
+    mes, pagos, n: pagos.length, npag, pendientes: pagos.length - npag, total, pagado, pendiente,
     vencidos: pagos.filter((p) => p.estado === 'vencido').length,
+    marcas: pagos.filter((p) => p.manual || p.anulado).length,
     avance: total ? acotar(pagado / total) : pagos.length ? npag / pagos.length : 0,
+  };
+}
+
+/* ---------- Vínculo con Finanzas: saldo de la cuenta Copec Pay y cobros de bip! del mes ---------- */
+// Es la misma cuenta de Finanzas (pablocarvallo/finanzas → calculos.js, cuentaVista): saldo = saldo inicial + lo que entró −
+// lo que salió desde la fecha y hora de ese saldo. Casa solo lee cuentas.json y movimientos/AAAA-MM.json a través de
+// domesticas-api; las listas de tipos son copia de Finanzas.
+const SALIDAS_FIN = ['compra', 'giro', 'cargo', 'cuota', 'aporte', 'gasto', 'transferencia', 'traspaso', 'pago_tarjeta', 'pago_cuenta', 'credito'];
+const ENTRADAS_FIN = ['abono', 'devolucion', 'deposito', 'pago', 'ingreso', 'recibida'];
+const LETRAS = 'A-Za-zÁÉÍÓÚÜÑáéíóúüñ';
+const RE_BIP = new RegExp('(?:^|[^' + LETRAS + '0-9])bip(?![' + LETRAS + '0-9])', 'i');
+const MAX_MESES = 24;
+const momentoFin = (m) => m.fecha + 'T' + (m.hora || '00:00');
+export const esCobroBip = (m) => !!m && m.cuenta === 'copec' && m.tipo === 'compra' && RE_BIP.test(String(m.comercio || ''));
+export function cuentaCopec(cuentas) { return ((cuentas && cuentas.cuentas) || []).find((c) => c && c.id === 'copec') || null; }
+// Desde el momento del saldo inicial (AAAA-MM-DDTHH:MM) o null si la cuenta no lo tiene
+function desdeSaldo(c) {
+  const p = c && c.saldo_inicial;
+  if (!p || !(+p.monto === +p.monto) || !p.fecha) return null;
+  return p.fecha.length === 10 ? p.fecha + 'T00:00' : String(p.fecha);
+}
+// Los meses cuyos movimientos hay que leer: desde el del saldo inicial hasta el actual (hasta 24); sin saldo, solo el actual
+export function mesesDeLectura(cuentas, hoy) {
+  const actual = hoy.slice(0, 7), desde = desdeSaldo(cuentaCopec(cuentas));
+  let ini = desde ? desde.slice(0, 7) : actual;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ini) || ini > actual) ini = actual;
+  const out = []; let y = +ini.slice(0, 4), m = +ini.slice(5, 7);
+  while ((y + '-' + pad(m)) <= actual) { out.push(y + '-' + pad(m)); m += 1; if (m > 12) { m = 1; y += 1; } }
+  return out.slice(-MAX_MESES);
+}
+// cuentas: contenido de cuentas.json; movs: los movimientos de esos meses (todas las cuentas, mezcladas)
+export function vinculoCopec(cuentas, movs, hoy) {
+  const c = cuentaCopec(cuentas), mes = hoy.slice(0, 7), desde = desdeSaldo(c);
+  const propios = (movs || []).filter((m) => m && m.cuenta === 'copec' && esFecha(m.fecha) && +m.monto >= 0 && !(c && c.terminacion && m.terminacion && m.terminacion !== c.terminacion));
+  let saldo = null;
+  if (desde) {
+    saldo = Math.round(+c.saldo_inicial.monto);
+    propios.filter((m) => momentoFin(m) >= desde).forEach((m) => { saldo += (ENTRADAS_FIN.includes(m.tipo) ? 1 : SALIDAS_FIN.includes(m.tipo) ? -1 : 0) * m.monto; });
+  }
+  const cobros = propios.filter((m) => m.fecha.slice(0, 7) === mes && esCobroBip(m))
+    .sort((a, b) => (momentoFin(a) < momentoFin(b) ? -1 : momentoFin(a) > momentoFin(b) ? 1 : 0))
+    .map((m) => ({ fecha: m.fecha, monto: Math.round(m.monto) }));
+  return {
+    definida: saldo != null, saldo, desde,
+    bip: { mes, total: cobros.reduce((s, k) => s + k.monto, 0), n: cobros.length, cobros },
   };
 }
 
@@ -360,11 +425,12 @@ const CAMBIOS = {
   duracion(d, { ciclo: id, meses }) { if (+meses > 0 && +meses <= 24) cicloDe(d, id).duracion = Math.round(+meses); },
   // Pagos Copec: marca o desmarca un pago del mes (mes = 'AAAA-MM'; pago = id del pago; fecha = día en que se marcó).
   // Quedan los últimos 12 meses. («id» es el del cambio, por eso el del pago va en «pago».)
-  pago(d, { mes, pago: id, fecha, pagado }) {
+  // Con «anular» el pago queda desmarcado aunque su cobro automático (bip!) esté completo (la marca vale «no»).
+  pago(d, { mes, pago: id, fecha, pagado, anular }) {
     const c = cicloDe(d, 'copec');
     c.pagados = c.pagados && typeof c.pagados === 'object' && !Array.isArray(c.pagados) ? c.pagados : {};
     const m = c.pagados[mes] = c.pagados[mes] || {};
-    if (pagado) m[id] = fecha; else delete m[id];
+    if (pagado) m[id] = fecha; else if (anular) m[id] = NO_MARCADO; else delete m[id];
     if (!Object.keys(m).length) delete c.pagados[mes];
     Object.keys(c.pagados).sort().slice(0, -12).forEach((k) => delete c.pagados[k]);
   },

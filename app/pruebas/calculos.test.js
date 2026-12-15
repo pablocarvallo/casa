@@ -190,7 +190,8 @@ test('Pagos Copec: sin el ciclo en el archivo parte de la lista inicial y ordena
   assert.equal(e.total, 94790);
   assert.equal(e.npag, 0);
   assert.equal(e.pendiente, 94790);
-  assert.equal(e.vencidos, 5);   // días 1, 4, 5, 6 y 7 ya pasaron
+  assert.equal(e.vencidos, 4);   // días 4, 5, 6 y 7 ya pasaron; bip! (día 1) se carga de a poco y queda «en curso»
+  assert.equal(e.pagos[0].estado, 'curso');
 });
 
 test('Pagos Copec: marcar y desmarcar un pago, cada mes parte sin marcas y se guardan los últimos 12', () => {
@@ -260,4 +261,114 @@ test('Pagos Copec: un cambio con el mismo id no se aplica dos veces', () => {
   let d = ciclos();
   const cambio = { id: 'k1', tipo: 'pago', mes: '2026-12', pago: 'bip', fecha: '2026-12-03', pagado: true };
   assert.equal(C.aplicar('ciclos.json', C.aplicar('ciclos.json', d, cambio), cambio).ultimos_cambios.length, 1);
+});
+
+// ---- Vínculo con Finanzas: saldo de Copec y cobros de bip! ----
+const cuentasFin = (extra) => ({ cuentas: [{ id: 'fan', nombre: 'FAN' }, Object.assign({ id: 'copec', nombre: 'Copec Pay', tipo: 'prepago', saldo_inicial: { monto: 100000, fecha: '2026-11-20T09:00' } }, extra)] });
+const mov = (o) => Object.assign({ cuenta: 'copec', tipo: 'compra', hora: '07:00', comercio: 'Carga bip!', monto: 1790 }, o);
+
+test('Vínculo Copec: saldo = saldo inicial + entradas − salidas desde ese momento, sin contar otras cuentas', () => {
+  const movs = [
+    mov({ fecha: '2026-11-19', monto: 5000 }),                                    // antes del saldo inicial: no cuenta
+    mov({ fecha: '2026-11-20', hora: '08:00', monto: 3000 }),                     // antes de la hora del saldo: no cuenta
+    mov({ fecha: '2026-11-25', monto: 1790 }),
+    mov({ fecha: '2026-12-02', comercio: 'Mercado Libre', monto: 20000 }),
+    mov({ fecha: '2026-12-03', tipo: 'abono', comercio: 'Transferencia', monto: 50000 }),
+    mov({ cuenta: 'fan', fecha: '2026-12-04', monto: 99999 }),
+  ];
+  const v = C.vinculoCopec(cuentasFin(), movs, '2026-12-15');
+  assert.equal(v.definida, true);
+  assert.equal(v.saldo, 100000 - 1790 - 20000 + 50000);
+});
+
+test('Vínculo Copec: sin saldo inicial o sin la cuenta no hay saldo, pero igual cuenta los cobros de bip!', () => {
+  const movs = [mov({ fecha: '2026-12-02' })];
+  const sin = C.vinculoCopec(cuentasFin({ saldo_inicial: null }), movs, '2026-12-15');
+  assert.deepEqual([sin.definida, sin.saldo, sin.bip.total], [false, null, 1790]);
+  const nada = C.vinculoCopec(null, movs, '2026-12-15');
+  assert.deepEqual([nada.definida, nada.saldo, nada.bip.n], [false, null, 1]);
+  assert.equal(C.vinculoCopec({ cuentas: [] }, [], '2026-12-15').bip.total, 0);
+});
+
+test('Vínculo Copec: cobros de bip! solo del mes, tipo compra y «bip» como palabra', () => {
+  const movs = [
+    mov({ fecha: '2026-12-01', monto: 1790 }),
+    mov({ fecha: '2026-12-02', comercio: 'Carga bip! · Pablo', monto: 1790 }),
+    mov({ fecha: '2026-12-03', comercio: 'CARGA BIP', monto: 1000 }),
+    mov({ fecha: '2026-12-04', comercio: 'Uber', monto: 4000 }),
+    mov({ fecha: '2026-12-05', comercio: 'Bipolar', monto: 2000 }),               // no es la palabra
+    mov({ fecha: '2026-12-06', tipo: 'devolucion', monto: 1790 }),                // no es compra
+    mov({ fecha: '2026-11-30', monto: 1790 }),                                    // otro mes
+  ];
+  const b = C.vinculoCopec(cuentasFin(), movs, '2026-12-15').bip;
+  assert.deepEqual([b.mes, b.total, b.n], ['2026-12', 1790 + 1790 + 1000, 3]);
+  assert.deepEqual(b.cobros.map((k) => k.fecha), ['2026-12-01', '2026-12-02', '2026-12-03']);
+});
+
+test('Vínculo Copec: respeta la terminación de la cuenta, como Finanzas', () => {
+  const movs = [mov({ fecha: '2026-12-02', terminacion: '1111' }), mov({ fecha: '2026-12-03', terminacion: '2222' }), mov({ fecha: '2026-12-04' })];
+  const v = C.vinculoCopec(cuentasFin({ terminacion: '1111' }), movs, '2026-12-15');
+  assert.equal(v.bip.n, 2);
+  assert.equal(v.saldo, 100000 - 2 * 1790);
+});
+
+test('Vínculo Copec: meses que hay que leer, del saldo inicial hasta el actual', () => {
+  assert.deepEqual(C.mesesDeLectura(cuentasFin(), '2026-12-15'), ['2026-11', '2026-12']);
+  assert.deepEqual(C.mesesDeLectura(cuentasFin({ saldo_inicial: null }), '2026-12-15'), ['2026-12']);
+  assert.deepEqual(C.mesesDeLectura(null, '2027-01-02'), ['2027-01']);
+  assert.deepEqual(C.mesesDeLectura(cuentasFin({ saldo_inicial: { monto: 1, fecha: '2026-10-31' } }), '2027-01-02'), ['2026-10', '2026-11', '2026-12', '2027-01']);
+  assert.equal(C.mesesDeLectura(cuentasFin({ saldo_inicial: { monto: 1, fecha: '2020-01-01' } }), '2026-12-15').length, 24);
+});
+
+test('Pagos Copec: bip! baja con cada cobro y se marca solo al completar el monto', () => {
+  const copec = C.ciclo(ciclos(), 'copec');
+  const cobros = (lista) => C.vinculoCopec(cuentasFin(), lista.map((x) => mov(x)), '2026-12-15');
+  // Sin lectura de Finanzas: bip! sigue con su monto y en curso
+  let e = C.estadoCopec(copec, '2026-12-15');
+  assert.deepEqual([e.pagos[0].restante, e.pagos[0].estado, e.pendiente], [35800, 'curso', 94790]);
+  // Un cobro de 1.790 se resta de los 35.800
+  e = C.estadoCopec(copec, '2026-12-15', cobros([{ fecha: '2026-12-02' }]));
+  let b = e.pagos[0];
+  assert.deepEqual([b.enlazado, b.cobrado, b.ncobros, b.restante, b.estado, b.pagado], [true, 1790, 1, 34010, 'curso', false]);
+  assert.equal(e.pendiente, 94790 - 1790);
+  assert.equal(e.pagado, 1790);
+  assert.equal(e.vencidos, 4);
+  // Otros ítems no se tocan, aunque haya cobros de otros comercios
+  const otros = C.vinculoCopec(cuentasFin(), [mov({ fecha: '2026-12-02', comercio: 'Spotify', monto: 8250 })], '2026-12-15');
+  e = C.estadoCopec(copec, '2026-12-15', otros);
+  assert.equal(e.pagos.find((p) => p.x.id === 'spotify').pagado, false);
+  assert.equal(e.pendiente, 94790);
+  // Al completar (con el último cobro que pasa de 35.800) queda pagado con el día en que se completó
+  const lista = []; for (let i = 0; i < 20; i++) lista.push({ fecha: '2026-12-' + String(i + 1).padStart(2, '0'), monto: 1790 });
+  lista.push({ fecha: '2026-12-21', monto: 1790 });
+  e = C.estadoCopec(copec, '2026-12-25', cobros(lista));
+  b = e.pagos[0];
+  assert.deepEqual([b.pagado, b.auto, b.manual, b.fechaPago, b.restante, b.estado], [true, true, false, '2026-12-20', 0, 'pagado']);
+  assert.equal(e.pendiente, 94790 - 35800);
+  assert.equal(e.npag, 1);
+  // Un vínculo de otro mes no cuenta
+  e = C.estadoCopec(copec, '2027-01-03', cobros(lista));
+  assert.deepEqual([e.pagos[0].cobrado, e.pagos[0].restante], [null, 35800]);
+});
+
+test('Pagos Copec: bip! completo se puede desmarcar a mano y volver al automático', () => {
+  let d = ciclos();
+  const v = C.vinculoCopec(cuentasFin(), [mov({ fecha: '2026-12-09', monto: 35800 })], '2026-12-15');
+  const est = () => C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-15', v).pagos[0];
+  assert.deepEqual([est().pagado, est().auto], [true, true]);
+  d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: '2026-12', pago: 'bip', pagado: false, anular: true });
+  assert.deepEqual([est().pagado, est().anulado, est().restante], [false, true, 0]);
+  assert.deepEqual(C.ciclo(d, 'copec').pagados, { '2026-12': { bip: 'no' } });
+  d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: '2026-12', pago: 'bip', fecha: '2026-12-15', pagado: true });   // marcarlo a mano
+  assert.deepEqual([est().pagado, est().manual, est().fechaPago], [true, true, '2026-12-15']);
+  d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: '2026-12', pago: 'bip', pagado: false });                      // sin marca: sigue el automático
+  assert.deepEqual([est().pagado, est().auto], [true, true]);
+  d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: '2026-12', pago: 'bip', pagado: false, anular: true });
+  d = C.aplicar('ciclos.json', d, { tipo: 'limpiarMes', mes: '2026-12' });                                              // «Desmarcar todos» borra también eso
+  assert.equal(est().auto, true);
+  // Marcarlo a mano con cobros a medias deja el pendiente en cero
+  const medio = C.vinculoCopec(cuentasFin(), [mov({ fecha: '2026-12-02' })], '2026-12-15');
+  d = C.aplicar('ciclos.json', ciclos(), { tipo: 'pago', mes: '2026-12', pago: 'bip', fecha: '2026-12-10', pagado: true });
+  const e = C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-15', medio);
+  assert.deepEqual([e.pagos[0].restante, e.pendiente], [0, 94790 - 35800]);
 });

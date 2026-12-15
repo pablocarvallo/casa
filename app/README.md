@@ -62,6 +62,22 @@ original):
   de `PLANTILLAS` (bip!, google 200gb, meli+, spotify, zapping, iCloud, netflix y wideprotect); si se quitan todos, queda
   vacía. En Hoy, su tarjeta muestra cuántos faltan y se pone ámbar si hay pagos vencidos sin marcar. No publica avisos
   ni toca los de Finanzas. El cambio `pago` lleva el id del pago en `pago` (su `id` es el del cambio).
+- Vínculo con Finanzas (desde la 1.5.0, 15 dic 2026): con el iPhone conectado, Casa lee de `datos`, solo en lectura y con
+  el permiso «leer» de su llave, `cuentas.json` (cuenta `copec`) y `movimientos/AAAA-MM.json` desde el mes de su saldo
+  inicial hasta el actual, y no escribe nada allá. El cuadro principal de Ciclos → Copec muestra el **saldo de la cuenta
+  Copec Pay** (el mismo cálculo de Finanzas: saldo inicial + lo que entró − lo que salió desde su fecha y hora), lo
+  **pendiente de pago** y cuánto **sobra o falta** (saldo − pendiente). Las compras de otros comercios de esa cuenta no
+  entran en la lista: solo cambian el saldo. El único ítem enlazado es **bip!** (id `bip`): cada movimiento de la cuenta
+  Copec de tipo `compra` del mes calendario cuyo comercio tenga «bip» como palabra (como el lector de avisos: «Carga bip!»)
+  baja lo que falta de su monto ($ 35.800 menos $ 1.790 por cada cobro de $ 1.790). Al sumar el monto se marca pagado
+  solo, con el día del cobro que lo completó; mientras falte está «en curso» y no cuenta como vencido ni pone ámbar la
+  tarjeta de Hoy. Si se desmarca estando completo, la marca queda como `no` en `pagados` y se respeta; «Desmarcar todos»
+  borra también esas marcas. Marcarlo a mano lo deja en cero. Lo leído queda en el iPhone (`casa27.finanzas`) para verlo
+  sin conexión; se actualiza al abrir Casa (si pasó más de 1 minuto), cada 5 minutos con la app abierta y con «Actualizar
+  saldo». No se ven los movimientos que Finanzas aún no guardó en GitHub. Sin llave o sin saldo inicial en Finanzas el
+  cuadro es el de antes (falta pagar) y una nota dice qué falta. Las funciones están en `calculos.js` (`vinculoCopec`,
+  `mesesDeLectura`, `estadoCopec(c, hoy, vinculo)`) y copian de Finanzas `cuentaVista` y las listas de tipos que suman o
+  restan.
 - Pilas del calefón (desde la 1.3.0, 10 dic 2026): 2 pilas D (LR20); se cambian a los 6 meses calendario desde que se
   pusieron (ajustable a 9 o 12 en Ciclos → Pilas, campo `duracion` del ciclo `pilas`); avisos a 14 y 7 días, que dicen
   si no hay pilas de repuesto. Cada registro es `{ id, compra, puesta, cantidad, marca, precio }`; sin `puesta` son
