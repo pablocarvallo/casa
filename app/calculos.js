@@ -1,10 +1,10 @@
 // Casa · cálculos y cambios de los datos de la casa. Sin pantalla: lo usan la app (index.html) y las pruebas
 // (node --test app/pruebas/*.test.js). Las reglas son las mismas de las apps Balón de gas, Mi cápsula diaria,
 // Filtro de agua, Cepillos y Sábanas, para que los números coincidan durante el mes de convivencia.
-// Los datos viven en pablocarvallo/datos: ciclos.json (gas, filtro, cepillos, cápsula y pilas del calefón) y
-// rutinas.json (sábanas).
+// Los datos viven en pablocarvallo/datos: ciclos.json (gas, filtro, cepillos, cápsula, pilas del calefón y pagos
+// Copec) y rutinas.json (sábanas).
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 
 /* ---------- Fechas: claves «AAAA-MM-DD» en la hora del iPhone (Chile) ---------- */
 const pad = (n) => (n < 10 ? '0' : '') + n;
@@ -42,6 +42,17 @@ export const PLANTILLAS = {
       cepillos: [{ id: 'casa', max_dias: 70, max_lavados: 180 }, { id: 'oficina', max_dias: 365, max_lavados: 180, dias: ['lunes', 'martes', 'jueves'] }], registros: [] },
     { id: 'capsula', nombre: 'Mi cápsula diaria', regla: 'consumo', por_dia: 1, avisos_unidades: [12, 10], critico: 5, registros: [] },
     { id: 'pilas', nombre: 'Pilas del calefón', regla: 'meses', tipo_pila: 'D', cantidad: 2, duracion: 6, avisos_dias: [14, 7], registros: [] },
+    // Pagos mensuales de la cuenta Copec Pay (lista inicial de la app «COPEC — Pagos mensuales»); se pueden agregar, editar y quitar
+    { id: 'copec', nombre: 'Pagos Copec', regla: 'pagos', pagados: {}, registros: [
+      { id: 'bip', dia: 1, nombre: 'bip!', monto: 35800 },
+      { id: 'google', dia: 4, nombre: 'google 200gb', monto: 2690 },
+      { id: 'meli', dia: 5, nombre: 'meli+', monto: 9990 },
+      { id: 'spotify', dia: 6, nombre: 'spotify', monto: 8250 },
+      { id: 'zapping', dia: 7, nombre: 'zapping', monto: 19900 },
+      { id: 'icloud', dia: 21, nombre: 'iCloud', monto: 3290 },
+      { id: 'netflix', dia: 24, nombre: 'netflix', monto: 12880 },
+      { id: 'wideprotect', dia: 29, nombre: 'wideprotect', monto: 1990 },
+    ] },
   ] },
   'rutinas.json': { sabanas: { dia: 'miércoles', inicio: '2026-10-07', turnos: ['Piti', 'Emi'], hechos: [] } },
 };
@@ -118,6 +129,35 @@ export function estadoPilas(c, hoy) {
   return e;
 }
 export const textoPilas = (n, tipo) => n + ' ' + plural(n, 'pila', 'pilas') + ' ' + (tipo || 'D');
+
+/* ---------- Pagos Copec: cargos mensuales de la cuenta Copec Pay, con una casilla por mes ---------- */
+// registros: { id, dia (1 a 31), nombre, monto }. pagados: { 'AAAA-MM': { id: 'AAAA-MM-DD' } } con el día en que se marcó,
+// así cada mes empieza sin marcas y los meses anteriores quedan guardados (los últimos 12). Si el mes es más corto que
+// el día indicado, el pago vence su último día. Sin el ciclo en ciclos.json se parte de la lista inicial de PLANTILLAS.
+export const MAX_MONTO = 99999999;
+export const nombreMes = (mes) => MESES[+String(mes).slice(5, 7) - 1] || '';
+export function vencimientoCopec(mes, dia) {
+  const p = String(mes).split('-'), ultimo = new Date(Date.UTC(+p[0], +p[1], 0)).getUTCDate();
+  return p[0] + '-' + p[1] + '-' + pad(Math.min(Math.max(1, +dia || 1), ultimo));
+}
+export function estadoCopec(c, hoy) {
+  const base = c || ciclo(PLANTILLAS['ciclos.json'], 'copec');
+  const mes = hoy.slice(0, 7), marcas = (base.pagados && base.pagados[mes]) || {};
+  const pagos = ((base && base.registros) || []).filter((r) => r && r.id && r.nombre && +r.dia >= 1 && +r.dia <= 31 && +r.monto >= 0)
+    .sort((a, b) => (a.dia - b.dia) || String(a.nombre).localeCompare(String(b.nombre), 'es') || (a.id < b.id ? -1 : 1))
+    .map((x) => {
+      const vence = vencimientoCopec(mes, x.dia), fechaPago = esFecha(marcas[x.id]) ? marcas[x.id] : null, d = dias(hoy, vence);
+      const estado = fechaPago ? 'pagado' : d < 0 ? 'vencido' : d === 0 ? 'hoy' : d <= 3 ? 'pronto' : 'pendiente';
+      return { x, vence, fechaPago, pagado: !!fechaPago, dias: d, estado };
+    });
+  const total = pagos.reduce((s, p) => s + p.x.monto, 0), pagado = pagos.filter((p) => p.pagado).reduce((s, p) => s + p.x.monto, 0);
+  const npag = pagos.filter((p) => p.pagado).length;
+  return {
+    mes, pagos, n: pagos.length, npag, pendientes: pagos.length - npag, total, pagado, pendiente: total - pagado,
+    vencidos: pagos.filter((p) => p.estado === 'vencido').length,
+    avance: total ? acotar(pagado / total) : pagos.length ? npag / pagos.length : 0,
+  };
+}
 
 /* ---------- Cepillos: 180 lavados o el máximo de días, lo que ocurra primero ---------- */
 // 3 lavados al día (7, 13 y 21 h). Los días de oficina (lunes, martes y jueves) el del mediodía es con el cepillo
@@ -309,11 +349,28 @@ const CAMBIOS = {
     const c = cicloDe(d, id);
     registros.forEach((r) => { const i = c.registros.findIndex((x) => x.id === r.id); if (i >= 0) c.registros[i] = r; else c.registros.push(r); });
   },
-  borrar(d, { ciclo: id, ids }) { const c = cicloDe(d, id); c.registros = c.registros.filter((x) => !ids.includes(x.id)); },
+  borrar(d, { ciclo: id, ids }) {
+    const c = cicloDe(d, id);
+    c.registros = c.registros.filter((x) => !ids.includes(x.id));
+    if (c.pagados) Object.keys(c.pagados).forEach((m) => { ids.forEach((i) => delete c.pagados[m][i]); if (!Object.keys(c.pagados[m]).length) delete c.pagados[m]; });
+  },
   // Reemplaza todos los registros de un ciclo (al traer el respaldo de una app antigua)
   reemplazar(d, { ciclo: id, registros }) { cicloDe(d, id).registros = registros; },
   // Cambia la duración de un ciclo en meses (pilas del calefón: 6, 9 o 12)
   duracion(d, { ciclo: id, meses }) { if (+meses > 0 && +meses <= 24) cicloDe(d, id).duracion = Math.round(+meses); },
+  // Pagos Copec: marca o desmarca un pago del mes (mes = 'AAAA-MM'; pago = id del pago; fecha = día en que se marcó).
+  // Quedan los últimos 12 meses. («id» es el del cambio, por eso el del pago va en «pago».)
+  pago(d, { mes, pago: id, fecha, pagado }) {
+    const c = cicloDe(d, 'copec');
+    c.pagados = c.pagados && typeof c.pagados === 'object' && !Array.isArray(c.pagados) ? c.pagados : {};
+    const m = c.pagados[mes] = c.pagados[mes] || {};
+    if (pagado) m[id] = fecha; else delete m[id];
+    if (!Object.keys(m).length) delete c.pagados[mes];
+    Object.keys(c.pagados).sort().slice(0, -12).forEach((k) => delete c.pagados[k]);
+  },
+  limpiarMes(d, { mes }) { const c = cicloDe(d, 'copec'); if (c.pagados) delete c.pagados[mes]; },
+  // Pagos Copec desde un respaldo de Casa: lista y marcas
+  copecImportado(d, { registros, pagados }) { const c = cicloDe(d, 'copec'); c.registros = registros || []; c.pagados = pagados || {}; },
   tomar(d, { dia, momento }) {
     const c = cicloDe(d, 'capsula'), f = c.frasco;
     c.tomas = Array.isArray(c.tomas) ? c.tomas : [];

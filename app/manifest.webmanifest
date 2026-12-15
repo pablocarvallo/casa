@@ -1,7 +1,7 @@
 {
   "name": "Casa",
   "short_name": "Casa",
-  "description": "Gas, filtro de agua, cepillos, cápsula, sábanas y maletas, con los datos guardados en GitHub.",
+  "description": "Gas, filtro de agua, cepillos, cápsula, pilas, pagos Copec, sábanas y maletas, con los datos guardados en GitHub.",
   "lang": "es-CL",
   "id": "./",
   "start_url": "./",

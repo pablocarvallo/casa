@@ -181,3 +181,83 @@ test('Pilas del calefón: avisos a 14 y 7 días, con o sin repuesto', () => {
   assert.deepEqual(a.map((x) => x.texto), ['Las pilas del calefón llevan 2 días vencidas']);
   assert.equal(C.avisosDeHoy(d, r, '2026-11-20', 10).filter((x) => x.ir === 'pilas').length, 0);
 });
+
+// ---- Pagos Copec ----
+test('Pagos Copec: sin el ciclo en el archivo parte de la lista inicial y ordena por día', () => {
+  const e = C.estadoCopec(null, '2026-12-14');
+  assert.equal(e.mes, '2026-12');
+  assert.deepEqual(e.pagos.map((p) => p.x.id), ['bip', 'google', 'meli', 'spotify', 'zapping', 'icloud', 'netflix', 'wideprotect']);
+  assert.equal(e.total, 94790);
+  assert.equal(e.npag, 0);
+  assert.equal(e.pendiente, 94790);
+  assert.equal(e.vencidos, 5);   // días 1, 4, 5, 6 y 7 ya pasaron
+});
+
+test('Pagos Copec: marcar y desmarcar un pago, cada mes parte sin marcas y se guardan los últimos 12', () => {
+  let d = ciclos();
+  d = C.aplicar('ciclos.json', d, { id: 'bip', tipo: 'pago', mes: '2026-12', pago: 'x', fecha: '2026-12-03', pagado: true });   // «id» es el del cambio, no el del pago
+  assert.equal(C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-14').npag, 0);
+  d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: '2026-12', pago: 'bip', fecha: '2026-12-03', pagado: true });
+  let e = C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-14');
+  assert.equal(e.npag, 1);
+  assert.equal(e.pagado, 35800);
+  assert.equal(e.pendiente, 94790 - 35800);
+  assert.equal(e.pagos[0].estado, 'pagado');
+  assert.equal(e.pagos[0].fechaPago, '2026-12-03');
+  e = C.estadoCopec(C.ciclo(d, 'copec'), '2027-01-02');          // otro mes: sin marcas
+  assert.equal(e.npag, 0);
+  assert.equal(C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-31').npag, 1);   // el mes anterior sigue guardado
+  d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: '2026-12', pago: 'bip', fecha: '2026-12-03', pagado: false });
+  assert.equal(C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-14').npag, 0);
+  assert.deepEqual(C.ciclo(d, 'copec').pagados, { '2026-12': { x: '2026-12-03' } });   // queda solo la marca de prueba «x»
+  for (let m = 1; m <= 14; m++) d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: (m <= 12 ? '2025-' : '2026-') + String((m - 1) % 12 + 1).padStart(2, '0'), pago: 'bip', fecha: '2026-01-01', pagado: true });
+  assert.equal(Object.keys(C.ciclo(d, 'copec').pagados).length, 12);
+});
+
+test('Pagos Copec: estados, y el día 29 a 31 vence el último día de un mes corto', () => {
+  const c = ciclos();
+  const cop = C.ciclo(c, 'copec');
+  cop.registros = [{ id: 'a', dia: 31, nombre: 'a', monto: 1000 }, { id: 'b', dia: 29, nombre: 'b', monto: 2000 }, { id: 'c', dia: 15, nombre: 'c', monto: 500 }, { id: 'd', dia: 17, nombre: 'd', monto: 700 }];
+  const por = (hoy) => Object.fromEntries(C.estadoCopec(cop, hoy).pagos.map((p) => [p.x.id, p.estado + ':' + p.vence]));
+  assert.deepEqual(por('2027-02-15'), { c: 'hoy:2027-02-15', d: 'pronto:2027-02-17', b: 'pendiente:2027-02-28', a: 'pendiente:2027-02-28' });
+  assert.equal(por('2028-02-10').b, 'pendiente:2028-02-29');       // bisiesto
+  assert.equal(por('2026-12-16').c, 'vencido:2026-12-15');
+  assert.equal(C.vencimientoCopec('2026-04', 31), '2026-04-30');
+  assert.equal(C.nombreMes('2026-12'), 'diciembre');
+});
+
+test('Pagos Copec: agregar, editar y quitar ítems; al quitar también se borran sus marcas', () => {
+  let d = ciclos();
+  d = C.aplicar('ciclos.json', d, { tipo: 'guardar', ciclo: 'copec', registros: [{ id: 'nuevo', dia: 10, nombre: 'disney+', monto: 6990 }] });
+  let e = C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-14');
+  assert.equal(e.n, 9);
+  assert.equal(e.total, 94790 + 6990);
+  d = C.aplicar('ciclos.json', d, { tipo: 'guardar', ciclo: 'copec', registros: [{ id: 'nuevo', dia: 12, nombre: 'disney+', monto: 7490 }] });
+  e = C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-14');
+  assert.equal(e.n, 9);
+  assert.equal(e.pagos.find((p) => p.x.id === 'nuevo').x.monto, 7490);
+  d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: '2026-12', pago: 'nuevo', fecha: '2026-12-12', pagado: true });
+  d = C.aplicar('ciclos.json', d, { tipo: 'borrar', ciclo: 'copec', ids: ['nuevo'] });
+  assert.equal(C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-14').n, 8);
+  assert.deepEqual(C.ciclo(d, 'copec').pagados, {});
+  // Quitar todos los ítems deja la lista vacía (no vuelve la inicial)
+  d = C.aplicar('ciclos.json', d, { tipo: 'borrar', ciclo: 'copec', ids: C.ciclo(d, 'copec').registros.map((r) => r.id) });
+  assert.equal(C.estadoCopec(C.ciclo(d, 'copec'), '2026-12-14').n, 0);
+});
+
+test('Pagos Copec: desmarcar todo el mes y traer un respaldo', () => {
+  let d = ciclos();
+  d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: '2026-12', pago: 'bip', fecha: '2026-12-02', pagado: true });
+  d = C.aplicar('ciclos.json', d, { tipo: 'pago', mes: '2026-11', pago: 'bip', fecha: '2026-11-02', pagado: true });
+  d = C.aplicar('ciclos.json', d, { tipo: 'limpiarMes', mes: '2026-12' });
+  assert.deepEqual(Object.keys(C.ciclo(d, 'copec').pagados), ['2026-11']);
+  const otro = C.aplicar('ciclos.json', ciclos(), { tipo: 'copecImportado', registros: [{ id: 'z', dia: 3, nombre: 'z', monto: 100 }], pagados: { '2026-12': { z: '2026-12-03' } } });
+  const e = C.estadoCopec(C.ciclo(otro, 'copec'), '2026-12-14');
+  assert.deepEqual([e.n, e.npag, e.total, e.avance], [1, 1, 100, 1]);
+});
+
+test('Pagos Copec: un cambio con el mismo id no se aplica dos veces', () => {
+  let d = ciclos();
+  const cambio = { id: 'k1', tipo: 'pago', mes: '2026-12', pago: 'bip', fecha: '2026-12-03', pagado: true };
+  assert.equal(C.aplicar('ciclos.json', C.aplicar('ciclos.json', d, cambio), cambio).ultimos_cambios.length, 1);
+});

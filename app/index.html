@@ -211,7 +211,7 @@
 @media (prefers-reduced-motion: reduce) { .d-boton { transition: none; } }
 /*D27:COMP:END*/
 /*APP:START*/
-/* Casa: Hoy, Ciclos (gas, filtro, cepillos, cápsula, pilas del calefón y sábanas), Maletas y Ajustes. Los componentes d-* son del
+/* Casa: Hoy, Ciclos (gas, filtro, cepillos, cápsula, pilas del calefón, pagos Copec y sábanas), Maletas y Ajustes. Los componentes d-* son del
    sistema Domésticas 27 (diseno27/ del repositorio casa); aquí van solo las piezas propias de esta app (c-*). */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; touch-action: pan-x pan-y; background: var(--fondo); }
@@ -284,9 +284,17 @@ button { -webkit-tap-highlight-color: transparent; }
 .c-rejilla > .c-ciclo:last-child:nth-child(odd) > div:last-child { min-width: 0; }
 .d-anillo b { font-variant-numeric: tabular-nums; }
 
-/* Selector de ciclo */
-.c-segmentos { display: flex; margin: 8px 16px 0; }
-.c-segmentos button { flex: 1; padding: 8px 0; min-width: 0; }
+/* Selector de ciclo: reparte el ancho y, si los ciclos no caben, se desliza hacia los lados */
+.c-segmentos { display: flex; margin: 8px 16px 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.c-segmentos::-webkit-scrollbar { display: none; }
+.c-segmentos button { flex: 1 0 auto; padding: 8px 5px; min-width: 0; font-size: 12px; }
+
+/* Pagos Copec: fila con el detalle a la izquierda (se toca para editar) y la casilla a la derecha */
+.c-pago-cuerpo { display: flex; align-items: center; gap: var(--space-3); flex: 1; width: auto; min-width: 0; margin: -12px 0 -12px -16px; padding: 12px 0 12px 16px; color: inherit; font: inherit; }
+.c-pago-cuerpo .d-cuadro { font: 700 14px/1 var(--font-rounded); font-variant-numeric: tabular-nums; }
+.d-fila .d-texto span.c-aviso { color: var(--aviso); }
+.d-fila .d-texto span.c-hoy { color: var(--acento); font-weight: 600; }
+.c-pago--hecho .d-texto strong, .c-pago--hecho .d-valor { text-decoration: line-through; color: var(--tinta-2); }
 
 /* Cepillos lado a lado */
 .c-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 16px 0; }
@@ -775,10 +783,11 @@ const I = {
   deshacer: '<path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>',
   reloj: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   pila: '<rect x="7" y="5" width="10" height="16" rx="2.5"/><path d="M10 3h4M12 10.5v4M10 12.5h4"/>',
+  tarjeta: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h4"/>',
 };
 const ico = (n, t = 24, g = 2) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="${g}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
-const ICONO_CICLO = { gas: 'llama', agua: 'gota', cepillos: 'cepillo', capsula: 'capsula', pilas: 'pila', sabanas: 'cama' };
-const NOMBRE_CICLO = { gas: 'Gas', agua: 'Filtro', cepillos: 'Cepillos', capsula: 'Cápsula', pilas: 'Pilas', sabanas: 'Sábanas' };
+const ICONO_CICLO = { gas: 'llama', agua: 'gota', cepillos: 'cepillo', capsula: 'capsula', pilas: 'pila', copec: 'tarjeta', sabanas: 'cama' };
+const NOMBRE_CICLO = { gas: 'Gas', agua: 'Filtro', cepillos: 'Cepillos', capsula: 'Cápsula', pilas: 'Pilas', copec: 'Copec', sabanas: 'Sábanas' };
 
 /* ---------- Estado ---------- */
 let llave = leerLS(CL.llave, null);          // { llave, nombre, id }
@@ -908,10 +917,11 @@ function resumenCiclos(D, h) {
   const k = C.estadoCapsula(C.ciclo(D.ciclos, 'capsula'), h);
   const s = C.estadoSabanas(D.rutinas.sabanas, h);
   const p = C.estadoPilas(C.ciclo(D.ciclos, 'pilas'), h);
-  return { g, a, cp, k, s, p };
+  const co = C.estadoCopec(C.ciclo(D.ciclos, 'copec'), h);
+  return { g, a, cp, k, s, p, co };
 }
 function tarjetasCiclos(D, h) {
-  const { g, a, cp, k, p } = resumenCiclos(D, h);
+  const { g, a, cp, k, p, co } = resumenCiclos(D, h);
   const t = [];
   // Gas
   if (g.activo) {
@@ -940,6 +950,11 @@ function tarjetasCiclos(D, h) {
     const rep = p.repuestos.length ? ' · repuesto listo' : p.quedan <= 14 ? ' · sin repuesto' : '';
     t.push(['pilas', 'Pilas del calefón', anillo(p.avance, p.quedan < 0 ? '!' : p.quedan, tono), (p.quedan > 0 ? 'Faltan ' + diasTxt(p.quedan) + ' para el cambio' : p.quedan === 0 ? 'Hoy toca cambiarlas' : 'Vencidas hace ' + diasTxt(-p.quedan)) + rep, tono]);
   } else t.push(['pilas', 'Pilas del calefón', anillo(0, '–'), p.repuestos.length ? 'Repuesto comprado, sin poner' : 'Sin registros', '']);
+  // Pagos Copec del mes: los que faltan por marcar; ámbar si hay alguno ya vencido
+  if (co.n) {
+    const tono = co.vencidos ? 'aviso' : '';
+    t.push(['copec', 'Pagos Copec', anillo(co.avance, co.pendientes || '✓', tono), co.npag + ' de ' + co.n + ' pagados' + (co.vencidos ? ' · ' + co.vencidos + ' ' + C.plural(co.vencidos, 'vencido', 'vencidos') : ''), tono]);
+  } else t.push(['copec', 'Pagos Copec', anillo(0, '–'), 'Sin pagos', '']);
   return '<div class="c-rejilla">' + t.map(([id, nombre, an, det, tono]) =>
     `<button class="d-vidrio c-ciclo" data-a="ir-ciclo" data-c="${id}" aria-label="${nombre}: ${esc(det)}"><div class="c-arriba">${an}${ico(ICONO_CICLO[id], 22)}</div><div><div class="c-nombre">${nombre}</div><div class="c-detalle${tono ? ' c-detalle--' + tono : ''}">${esc(det)}</div></div></button>`).join('') + '</div>';
 }
@@ -988,7 +1003,7 @@ function estadoSync() {
 function vistaCiclos() {
   const segs = Object.keys(NOMBRE_CICLO).map((c) => `<button data-a="ciclo" data-c="${c}" aria-pressed="${ui.ciclo === c}">${NOMBRE_CICLO[c]}</button>`).join('');
   const D = datos(), h = hoy();
-  const f = { gas: vistaGas, agua: vistaAgua, cepillos: vistaCepillos, capsula: vistaCapsula, pilas: vistaPilas, sabanas: vistaSabanas }[ui.ciclo] || vistaGas;
+  const f = { gas: vistaGas, agua: vistaAgua, cepillos: vistaCepillos, capsula: vistaCapsula, pilas: vistaPilas, copec: vistaCopec, sabanas: vistaSabanas }[ui.ciclo] || vistaGas;
   return `<div class="d-segmentos c-segmentos" role="group" aria-label="Ciclo">${segs}</div>` + f(D, h) + estadoSync();
 }
 
@@ -1143,6 +1158,36 @@ function vistaPilas(D, h) {
   return html;
 }
 
+function vistaCopec(D, h) {
+  const e = C.estadoCopec(C.ciclo(D.ciclos, 'copec'), h), mes = C.nombreMes(e.mes);
+  const fecha = (k) => C.fechaCorta(k);
+  let html;
+  if (!e.n) {
+    html = heroe('Pagos Copec', 'Sin pagos', [['Mes', cap1(mes)]], null, true) + '<p class="c-texto">Agrega los cargos mensuales de tu cuenta Copec Pay (bip!, suscripciones). Cada mes aparecen con su casilla para marcarlos al pagarse.</p>';
+  } else if (!e.pendientes) {
+    html = heroe('Pagos de ' + mes, 'Todo pagado', [['Pagado', C.pesos(e.pagado)], ['Pagos', e.npag + ' de ' + e.n]], 1, true);
+  } else {
+    html = heroe('Falta pagar en ' + mes, C.pesos(e.pendiente), [['Pagado', C.pesos(e.pagado)], ['Total', C.pesos(e.total)], ['Pagos', e.npag + ' de ' + e.n]], e.avance);
+    if (e.vencidos) html += `<p class="c-texto c-texto--alerta">${e.vencidos === 1 ? 'Hay 1 pago vencido sin marcar.' : 'Hay ' + e.vencidos + ' pagos vencidos sin marcar.'}</p>`;
+  }
+  html += '<div class="c-acciones"><button class="d-boton" data-a="hoja" data-h="cop-nuevo">Agregar pago</button>' +
+    (e.npag ? '<button class="d-boton d-boton--discreto" data-a="pagos-limpiar" data-confirmar="Toca de nuevo para desmarcar todos">Desmarcar todos</button>' : '') + '</div>';
+  if (e.n) {
+    html += seccion('Pagos de ' + mes) + '<ul class="d-lista d-vidrio">' + e.pagos.map((p) => {
+      const sub = p.pagado ? 'Pagado el ' + fecha(p.fechaPago)
+        : p.estado === 'vencido' ? '<span class="c-aviso">Venció hace ' + diasTxt(-p.dias) + '</span>'
+        : p.estado === 'hoy' ? '<span class="c-hoy">Vence hoy</span>'
+        : p.estado === 'pronto' ? 'Vence ' + (p.dias === 1 ? 'mañana' : 'en ' + diasTxt(p.dias))
+        : 'Vence el ' + C.nombreDia(p.vence) + ' ' + fecha(p.vence);
+      return `<li class="d-fila${p.pagado ? ' c-pago--hecho' : ''}"><button class="c-fila c-pago-cuerpo" data-a="hoja" data-h="cop-editar" data-id="${esc(p.x.id)}" aria-label="Editar ${esc(p.x.nombre)}">` +
+        `<span class="d-cuadro">${p.x.dia}</span><span class="d-texto"><strong>${esc(p.x.nombre)}</strong><span>${sub}</span></span><span class="d-valor">${C.pesos(p.x.monto)}</span></button>` +
+        `<button class="c-check" data-a="pago-alternar" data-id="${esc(p.x.id)}" aria-pressed="${p.pagado}" aria-label="${p.pagado ? 'Desmarcar' : 'Marcar como pagado'}: ${esc(p.x.nombre)}">${ico('check', 22, 3)}</button></li>`;
+    }).join('') + '</ul>';
+  }
+  html += '<p class="c-nota">Cada mes empieza sin marcas y los meses anteriores quedan guardados. Toca un pago para cambiar su nombre, día o monto. Si el mes es más corto que el día indicado, vence su último día.</p>';
+  return html;
+}
+
 function vistaSabanas(D, h) {
   const r = D.rutinas.sabanas, s = C.estadoSabanas(r, h);
   const et = s.atrasado ? 'Atrasado' : s.esHoy ? 'Hoy' : s.esManana ? 'Mañana' : 'Próximo cambio';
@@ -1192,7 +1237,7 @@ function vistaAjustes() {
     `<li class="d-fila c-ajuste-seg"><span class="d-texto"><strong>Tema</strong></span>${seg('Tema', [['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']], prefs.tema)}</li>` +
     (prefs.skin && prefs.skin !== 'vidrio' ? '' : `<li class="d-fila c-ajuste-seg"><span class="d-texto"><strong>Vidrio</strong></span>${seg('Vidrio', [['claro', 'Claro'], ['tintado', 'Tintado']], prefs.vidrio)}</li>`) + '</ul>';
   html += seccion('Respaldo') + '<ul class="d-lista d-vidrio">' +
-    fila({ icono: 'copiar', titulo: 'Copiar respaldo de Casa', sub: 'Gas, filtro, cepillos, cápsula, pilas y sábanas en un texto', a: 'respaldo', chev: true }) + '</ul>' +
+    fila({ icono: 'copiar', titulo: 'Copiar respaldo de Casa', sub: 'Gas, filtro, cepillos, cápsula, pilas, pagos Copec y sábanas en un texto', a: 'respaldo', chev: true }) + '</ul>' +
     '<p class="c-nota">Cada cambio queda además en el historial de GitHub, desde donde se puede recuperar cualquier versión.</p>';
   html += `<p class="c-nota">Las versiones nuevas llegan solas al abrir Casa: no hace falta volver a agregarla a la pantalla de inicio. Si borras el icono, se borran la llave y las maletas guardadas en este iPhone (los demás datos siguen en GitHub).</p>`;
   html += `<p class="c-estado">Casa ${C.VERSION} · Domésticas 27</p>`;
@@ -1212,6 +1257,9 @@ const pie = (enviar, extra = '') => `<p class="c-error" data-error hidden></p><d
 const borrarBtn = (que) => `<button type="button" class="d-boton c-boton-peligro" data-a="borrar" data-confirmar="Toca de nuevo para eliminar">Eliminar ${que}</button>`;
 const campoCantidadPilas = (v, tipo) => '<fieldset class="c-campo"><legend>Cantidad</legend><div class="c-chips">' +
   [1, 2].concat(+v > 2 ? [+v] : []).map((n) => `<input type="radio" name="cantidad" id="pc${n}" value="${n}"${+v === n ? ' checked' : ''}><label for="pc${n}">${C.textoPilas(n, tipo)}</label>`).join('') + '</div></fieldset>';
+const campoTexto = (nombre, etiqueta, valor, ej) => `<label class="c-campo"><span>${etiqueta}</span><input type="text" name="${nombre}" maxlength="40" autocomplete="off" autocapitalize="none" placeholder="Ej. ${ej}" value="${esc(valor || '')}" required></label>`;
+const campoDia = (v) => `<label class="c-campo"><span>Día del mes en que se paga</span><input type="number" name="dia" inputmode="numeric" min="1" max="31" placeholder="Ej. 15" value="${v || ''}" required></label>`;
+const campoMonto = (v, ej = '9.990') => `<label class="c-campo"><span>Monto</span><div class="c-prefijo"><b>$</b><input type="text" name="monto" inputmode="numeric" autocomplete="off" placeholder="Ej. ${ej}" value="${v ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''}" required></div></label>`;
 const campoMarca = (v) => `<label class="c-campo"><span>Marca (opcional)</span><input type="text" name="marca" maxlength="30" autocomplete="off" autocapitalize="words" placeholder="Ej. Duracell" value="${esc(v || '')}"></label>`;
 
 function contenidoHoja() {
@@ -1283,6 +1331,14 @@ function contenidoHoja() {
     return `<form data-f="pil-editar"><h2>${x === p.actual ? 'Pilas en uso' : 'Pilas anteriores'}</h2>` + campoFecha('puesta', 'Fecha en que se pusieron', x.puesta) + (x === p.actual ? prox(x.puesta) : '') +
       campoCantidadPilas(x.cantidad || p.cantidad, p.tipo) + campoMarca(x.marca) + campoPrecio(x.precio, '5.990') + pie('Guardar cambios', borrarBtn('registro')) + '</form>';
   }
+  if (t === 'cop-nuevo') return '<form data-f="cop-nuevo"><h2>Agregar pago</h2><p>Un cargo mensual de tu cuenta Copec Pay. Aparece cada mes, con su casilla, en el día que indiques.</p>' +
+    campoTexto('nombre', 'Nombre', '', 'spotify') + campoDia('') + campoMonto('') + pie('Agregar pago') + '</form>';
+  if (t === 'cop-editar') {
+    const x = C.estadoCopec(C.ciclo(D.ciclos, 'copec'), h).pagos.map((p) => p.x).find((r) => r.id === hoja.id);
+    if (!x) return '<h2>Pago no encontrado</h2>' + pie('Cerrar');
+    return '<form data-f="cop-editar"><h2>Editar pago</h2><p>Los cambios valen desde este mes. Los meses anteriores conservan sus marcas.</p>' +
+      campoTexto('nombre', 'Nombre', x.nombre, 'spotify') + campoDia(x.dia) + campoMonto(x.monto) + pie('Guardar cambios', borrarBtn('pago')) + '</form>';
+  }
   if (t === 'cap-frasco') {
     const c = C.ciclo(D.ciclos, 'capsula'), f = c.frasco;
     const base = (f && (f.base || f.total)) || ((c.historial || [])[0] || {}).total || 30;
@@ -1317,6 +1373,7 @@ function ayuda() {
     '<h3>Cepillos</h3><p>Tres lavados al día (7, 13 y 21 h). Lunes, martes y jueves el del mediodía es con el cepillo de la oficina. Cada cepillo se cambia a los 180 lavados o a su máximo de días (70 el de casa, un año el de la oficina), lo que ocurra primero. No hay que anotar cada lavado.</p>' +
     '<h3>Mi cápsula diaria</h3><p>Una cápsula al día. Avisa al quedar 12 y 10 si la receta no está pedida, y con urgencia al quedar 5. «Alcanza hasta» es el último día con cápsula.</p>' +
     `<h3>Pilas del calefón</h3><p>Pilas D (LR20). Se cambian cada ${C.estadoPilas(C.ciclo(vista('ciclos.json'), 'pilas'), hoy()).duracion} meses calendario desde que se pusieron (se puede cambiar a 9 o 12 en Ciclos → Pilas): las alcalinas duran de 6 a 12 meses en un calefón. Avisa a 14 días y, con más urgencia, a 7, e indica si no hay pilas de repuesto. «Compré pilas» las deja de repuesto, y «Cambié las pilas» usa las de repuesto si hay.</p>` +
+    '<h3>Pagos Copec</h3><p>Los cargos mensuales de la cuenta Copec Pay (bip!, suscripciones), cada uno con su día y su monto. Se marcan al pagarse; cada mes empieza sin marcas y los meses anteriores quedan guardados. Se pueden agregar, editar y quitar pagos tocándolos. Si el mes es más corto que el día indicado, el pago vence su último día.</p>' +
     '<h3>Sábanas</h3><p>Cada miércoles, alternando Piti y Emi desde el 7 de octubre de 2026. Un miércoles pasado sin marcar queda como atrasado.</p>' +
     '<h3>Dónde se guarda</h3><p>Cada registro se guarda en GitHub (pablocarvallo/datos) a través de la función domesticas-api, con la llave de este iPhone. Sin conexión, los cambios esperan en el iPhone y se guardan al volver la señal.</p>' +
     '<div class="c-pila"><button class="d-boton d-boton--discreto" data-a="cerrar">Cerrar</button></div>';
@@ -1429,9 +1486,19 @@ const ACCIONES = {
     cerrarHoja(); avisar('Balón cerrado');
   },
   borrar() {
-    const ciclo = { gas: 'gas', agua: 'agua', cep: 'cepillos', pil: 'pilas' }[hoja.tipo.split('-')[0]];
+    const ciclo = { gas: 'gas', agua: 'agua', cep: 'cepillos', pil: 'pilas', cop: 'copec' }[hoja.tipo.split('-')[0]];
     hacer('ciclos.json', { tipo: 'borrar', ciclo, ids: [hoja.id] }, 'elimina registro de ' + ciclo);
     cerrarHoja(); avisar('Registro eliminado');
+  },
+  'pago-alternar'(el) {
+    const mes = hoy().slice(0, 7), on = el.getAttribute('aria-pressed') !== 'true';
+    const x = C.estadoCopec(C.ciclo(vista('ciclos.json'), 'copec'), hoy()).pagos.map((p) => p.x).find((r) => r.id === el.dataset.id);
+    if (!x) return;
+    hacer('ciclos.json', { tipo: 'pago', mes, pago: x.id, fecha: hoy(), pagado: on }, (on ? 'pago de ' : 'desmarca pago de ') + x.nombre + ' ' + mes);
+  },
+  'pagos-limpiar'() {
+    const mes = hoy().slice(0, 7);
+    if (hacer('ciclos.json', { tipo: 'limpiarMes', mes }, 'desmarca los pagos Copec de ' + mes)) avisar('Pagos desmarcados', cap1(C.nombreMes(mes)));
   },
   pref(el) {
     prefs[el.dataset.k] = el.dataset.v; guardarLS(CL.prefs, prefs); aplicarPrefs(); render();
@@ -1453,6 +1520,7 @@ const ACCIONES = {
       Object.keys(r.archivos).forEach((a) => {
         if (!ARCHIVOS.includes(a)) return;
         const d = r.archivos[a];
+        if (a === 'ciclos.json') { const c = C.ciclo(d, 'copec'); if (c) hacer(a, { tipo: 'copecImportado', registros: c.registros || [], pagados: c.pagados || {} }, 'restaura pagos Copec'); }
         if (a === 'ciclos.json') ['gas', 'agua', 'cepillos', 'pilas'].forEach((id) => { const c = C.ciclo(d, id); if (c) hacer(a, { tipo: 'reemplazar', ciclo: id, registros: c.registros || [] }, 'restaura ' + id); });
         if (a === 'ciclos.json') { const c = C.ciclo(d, 'pilas'); if (c && c.duracion) hacer(a, { tipo: 'duracion', ciclo: 'pilas', meses: c.duracion }, 'restaura duración de las pilas'); }
         if (a === 'ciclos.json') { const c = C.ciclo(d, 'capsula'); if (c && c.frasco) hacer(a, { tipo: 'capsulaImportada', frasco: c.frasco, tomas: c.tomas, historial: c.historial }, 'restaura cápsula'); }
@@ -1586,6 +1654,8 @@ const FORMULARIOS = {
     hacer('ciclos.json', { tipo: 'duracion', ciclo: 'pilas', meses: m }, 'pilas del calefón cada ' + m + ' meses');
     cerrarHoja(); avisar('Duración guardada', 'Pilas cada ' + m + ' meses');
   },
+  'cop-nuevo'(f) { guardarPagoCopec(f, null); },
+  'cop-editar'(f) { guardarPagoCopec(f, hoja.id); },
   'cap-frasco'(f) {
     const n = parseInt(f.cantidad.value, 10);
     if (!(n >= 1 && n <= 999)) return errorHoja('Indica cuántas cápsulas, de 1 a 999.');
@@ -1613,6 +1683,17 @@ const FORMULARIOS = {
     cerrarHoja();
   },
 };
+function guardarPagoCopec(f, id) {
+  const nombre = String(f.nombre.value || '').trim().replace(/\s+/g, ' ').slice(0, 40), dia = parseInt(f.dia.value, 10);
+  const txt = String(f.monto.value || '').replace(/[.\s$]/g, ''), monto = /^\d+$/.test(txt) ? +txt : NaN;
+  if (!nombre) return errorHoja('Escribe el nombre del pago.');
+  if (!(dia >= 1 && dia <= 31)) return errorHoja('Indica el día del mes, de 1 a 31.');
+  if (!(monto > 0 && monto <= C.MAX_MONTO)) return errorHoja('Indica el monto en pesos, mayor que cero.');
+  const existe = C.estadoCopec(C.ciclo(vista('ciclos.json'), 'copec'), hoy()).pagos.some((p) => p.x.id !== id && p.x.dia === dia && p.x.nombre.toLowerCase() === nombre.toLowerCase());
+  if (existe) return errorHoja('Ya hay un pago «' + nombre + '» ese día.');
+  hacer('ciclos.json', { tipo: 'guardar', ciclo: 'copec', registros: [{ id: id || C.nuevoId('o'), dia, nombre, monto }] }, (id ? 'corrige pago Copec ' : 'agrega pago Copec ') + nombre);
+  cerrarHoja(); avisar(id ? 'Cambios guardados' : 'Pago agregado', nombre + ' · día ' + dia);
+}
 function guardarAgua(f, id) {
   const h = hoy(), v = f.fecha.value, a = C.estadoAgua(C.ciclo(vista('ciclos.json'), 'agua'), h);
   if (!C.esFecha(v) || v > h) return errorHoja('Indica una fecha que no sea futura.');
@@ -1675,7 +1756,7 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarHo
 const PESTANAS = [['hoy', 'casa', 'Hoy'], ['ciclos', 'ciclos', 'Ciclos'], ['maletas', 'maleta', 'Maletas'], ['ajustes', 'ajustes', 'Ajustes']];
 function cabecera() {
   const h = hoy();
-  const t = { hoy: [cap1(C.nombreDia(h)) + ' ' + (+h.slice(8)) + ' de ' + C.fechaLarga(h, h).split(' de ')[1], 'Casa'], ciclos: ['Gas, filtro, cepillos, cápsula, pilas y sábanas', 'Ciclos'], ajustes: ['Casa ' + C.VERSION, 'Ajustes'] }[ui.tab];
+  const t = { hoy: [cap1(C.nombreDia(h)) + ' ' + (+h.slice(8)) + ' de ' + C.fechaLarga(h, h).split(' de ')[1], 'Casa'], ciclos: ['Gas, filtro, cepillos, cápsula, pilas, pagos Copec y sábanas', 'Ciclos'], ajustes: ['Casa ' + C.VERSION, 'Ajustes'] }[ui.tab];
   if (!t) return '';
   return `<div><span class="d-antetitulo">${t[0]}</span><h1>${t[1]}</h1></div><div class="d-acciones"><button class="d-boton-circular" data-a="ayuda" aria-label="Ayuda">${ico('ayuda', 20)}</button></div>`;
 }
@@ -1688,6 +1769,9 @@ function render() {
     $('cabecera').innerHTML = cabecera();
     $('vista').innerHTML = ui.tab === 'ciclos' ? vistaCiclos() : ui.tab === 'ajustes' ? vistaAjustes() : vistaHoy();
     $('barraSup').textContent = { hoy: 'Casa', ciclos: 'Ciclos', ajustes: 'Ajustes' }[ui.tab];
+    // El selector de ciclos puede desbordar: deja a la vista el ciclo elegido
+    const seg = document.querySelector('.c-segmentos'), on = seg && seg.querySelector('[aria-pressed="true"]');
+    if (on && seg.scrollWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft - (seg.clientWidth - on.offsetWidth) / 2;
   }
   $('pestanas').innerHTML = PESTANAS.map(([id, ic, t]) => `<button data-a="tab" data-t="${id}"${ui.tab === id ? ' aria-current="page"' : ''}>${ico(ic)}${t}</button>`).join('');
 }
