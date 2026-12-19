@@ -1302,9 +1302,9 @@ async function desactivarNotif() {
 function seccionNotif() {
   if (!llave || !notif) return '';
   let f;
-  if (!notif.soporte || (esIOS && !notif.instalada)) f = fila({ icono: 'capsula', titulo: 'Notificaciones', sub: esIOS && !notif.instalada ? 'Para recibirlo, abre Casa desde el icono de la pantalla de inicio' : 'Este navegador no admite notificaciones', valor: '<span class="d-chip d-chip--aviso">No disponible</span>' });
-  else if (notif.permiso === 'denied') f = fila({ icono: 'capsula', titulo: 'Notificaciones', sub: 'Bloqueadas: permítelas en Ajustes del iPhone → Notificaciones → Casa', valor: '<span class="d-chip d-chip--aviso">Bloqueadas</span>' });
-  else if (notif.activa) f = fila({ icono: 'capsula', titulo: 'Notificaciones', sub: 'A las 12 si falta la cápsula; a las 9, cambios de filtro, pilas y cepillos', valor: '<span class="d-chip d-chip--positivo">Activo</span>' }) +
+  if (!notif.soporte || (esIOS && !notif.instalada)) f = fila({ icono: 'capsula', titulo: 'Avisos de Casa', sub: esIOS && !notif.instalada ? 'Para recibirlo, abre Casa desde el icono de la pantalla de inicio' : 'Este navegador no admite notificaciones', valor: '<span class="d-chip d-chip--aviso">No disponible</span>' });
+  else if (notif.permiso === 'denied') f = fila({ icono: 'capsula', titulo: 'Avisos de Casa', sub: 'Bloqueadas: permítelas en Ajustes del iPhone → Notificaciones → Casa', valor: '<span class="d-chip d-chip--aviso">Bloqueadas</span>' });
+  else if (notif.activa) f = fila({ icono: 'capsula', titulo: 'Avisos de Casa', sub: 'A las 12 si falta la cápsula; a las 9, cambios de filtro, pilas y cepillos', valor: '<span class="d-chip d-chip--positivo">Activo</span>' }) +
     fila({ icono: 'llave', titulo: '<span class="c-peligro">Desactivar notificaciones</span>', a: 'notif-desactivar' });
   else f = fila({ icono: 'capsula', titulo: 'Activar notificaciones', sub: 'A las 12 si falta la cápsula; a las 9, cambios de filtro, pilas y cepillos', a: 'notif-activar', chev: true });
   return seccion('Notificaciones') + '<ul class="d-lista d-vidrio">' + f + '</ul>';
