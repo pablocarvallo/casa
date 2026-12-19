@@ -1256,7 +1256,7 @@ function mostrarMaletas(ver) {
   box.hidden = !ver;
 }
 
-/* ---------- Notificaciones: aviso a las 12 si falta la cápsula del día (lo envía la tarea «Aviso cápsula» de datos) ---------- */
+/* ---------- Notificaciones: aviso a las 12 si falta la cápsula y a las 9 los cambios que se acercan (las envían las tareas «Aviso cápsula» y «Aviso ciclos» de datos) ---------- */
 // notif: null mientras se comprueba, o { soporte, instalada, permiso, activa }
 let notif = null;
 const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1284,7 +1284,7 @@ async function activarNotif() {
     const sus = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveVapid(clave) });
     await api('POST', '/api/push', { app: 'casa', suscripcion: sus.toJSON() });
     await leerNotif();
-    avisar('Notificaciones activadas', 'Te aviso a las 12 si falta la cápsula');
+    avisar('Notificaciones activadas', 'Cápsula a las 12; filtro, pilas y cepillos a las 9');
   } catch (e) {
     await leerNotif();
     avisar('No se pudo activar', e.status === 401 ? 'La llave de este iPhone ya no es válida' : e.message === 'Failed to fetch' || e.message === 'Load failed' ? 'Sin conexión con domesticas-api' : e.message, true);
@@ -1302,11 +1302,11 @@ async function desactivarNotif() {
 function seccionNotif() {
   if (!llave || !notif) return '';
   let f;
-  if (!notif.soporte || (esIOS && !notif.instalada)) f = fila({ icono: 'capsula', titulo: 'Aviso de la cápsula', sub: esIOS && !notif.instalada ? 'Para recibirlo, abre Casa desde el icono de la pantalla de inicio' : 'Este navegador no admite notificaciones', valor: '<span class="d-chip d-chip--aviso">No disponible</span>' });
-  else if (notif.permiso === 'denied') f = fila({ icono: 'capsula', titulo: 'Aviso de la cápsula', sub: 'Bloqueadas: permítelas en Ajustes del iPhone → Notificaciones → Casa', valor: '<span class="d-chip d-chip--aviso">Bloqueadas</span>' });
-  else if (notif.activa) f = fila({ icono: 'capsula', titulo: 'Aviso de la cápsula', sub: 'Una notificación a las 12 si no la has registrado', valor: '<span class="d-chip d-chip--positivo">Activo</span>' }) +
+  if (!notif.soporte || (esIOS && !notif.instalada)) f = fila({ icono: 'capsula', titulo: 'Notificaciones', sub: esIOS && !notif.instalada ? 'Para recibirlo, abre Casa desde el icono de la pantalla de inicio' : 'Este navegador no admite notificaciones', valor: '<span class="d-chip d-chip--aviso">No disponible</span>' });
+  else if (notif.permiso === 'denied') f = fila({ icono: 'capsula', titulo: 'Notificaciones', sub: 'Bloqueadas: permítelas en Ajustes del iPhone → Notificaciones → Casa', valor: '<span class="d-chip d-chip--aviso">Bloqueadas</span>' });
+  else if (notif.activa) f = fila({ icono: 'capsula', titulo: 'Notificaciones', sub: 'A las 12 si falta la cápsula; a las 9, cambios de filtro, pilas y cepillos', valor: '<span class="d-chip d-chip--positivo">Activo</span>' }) +
     fila({ icono: 'llave', titulo: '<span class="c-peligro">Desactivar notificaciones</span>', a: 'notif-desactivar' });
-  else f = fila({ icono: 'capsula', titulo: 'Activar el aviso de la cápsula', sub: 'Una notificación a las 12 si no la has registrado', a: 'notif-activar', chev: true });
+  else f = fila({ icono: 'capsula', titulo: 'Activar notificaciones', sub: 'A las 12 si falta la cápsula; a las 9, cambios de filtro, pilas y cepillos', a: 'notif-activar', chev: true });
   return seccion('Notificaciones') + '<ul class="d-lista d-vidrio">' + f + '</ul>';
 }
 
