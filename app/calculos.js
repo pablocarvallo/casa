@@ -5,7 +5,7 @@
 // Copec) y rutinas.json (sábanas). De Finanzas, Casa solo lee cuentas.json y movimientos/AAAA-MM.json (saldo de la cuenta
 // Copec Pay y cobros de bip! del mes): no escribe nada allá.
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 
 /* ---------- Fechas: claves «AAAA-MM-DD» en la hora del iPhone (Chile) ---------- */
 const pad = (n) => (n < 10 ? '0' : '') + n;
