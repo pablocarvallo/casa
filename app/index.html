@@ -1263,11 +1263,12 @@ const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 function estaInstalada() { return window.navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
 async function leerNotif() {
   const soporte = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  let activa = false;
-  if (soporte && Notification.permission === 'granted') {
-    try { const reg = await navigator.serviceWorker.getRegistration(); activa = !!(reg && await reg.pushManager.getSubscription()); } catch (e) {}
+  // La suscripción se consulta siempre: no depende de lo que informe Notification.permission
+  let activa = false, fallo = '';
+  if (soporte) {
+    try { const reg = await navigator.serviceWorker.getRegistration(); activa = !!(reg && await reg.pushManager.getSubscription()); if (!reg) fallo = 'sin service worker'; } catch (e) { fallo = e.message; }
   }
-  notif = { soporte, instalada: estaInstalada(), permiso: soporte ? Notification.permission : 'denied', activa };
+  notif = { soporte, instalada: estaInstalada(), permiso: soporte ? Notification.permission : 'denied', activa, fallo };
   if (ui.tab === 'ajustes' && !hoja) render();
 }
 function claveVapid(b64) {
@@ -1299,6 +1300,16 @@ async function desactivarNotif() {
     avisar('Notificaciones desactivadas');
   } catch (e) { avisar('No se pudo desactivar', e.message, true); }
 }
+// Muestra una notificación desde el mismo iPhone, sin pasar por el servidor: separa un problema de iOS de uno de envío
+async function probarNotif() {
+  try {
+    if (await Notification.requestPermission() !== 'granted') throw new Error('iOS no dio permiso a Casa');
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification('Prueba de Casa', { body: 'Las notificaciones se muestran en este iPhone.', icon: 'icons/icon-192.png', tag: 'prueba' });
+    avisar('Prueba enviada', 'Debe aparecer como notificación');
+  } catch (e) { avisar('No se pudo probar', e.message, true); }
+  await leerNotif();
+}
 function seccionNotif() {
   if (!llave || !notif) return '';
   let f;
@@ -1307,7 +1318,9 @@ function seccionNotif() {
   else if (notif.activa) f = fila({ icono: 'capsula', titulo: 'Avisos de Casa', sub: 'A las 12 si falta la cápsula; a las 9, cambios de filtro, pilas y cepillos', valor: '<span class="d-chip d-chip--positivo">Activo</span>' }) +
     fila({ icono: 'llave', titulo: '<span class="c-peligro">Desactivar notificaciones</span>', a: 'notif-desactivar' });
   else f = fila({ icono: 'capsula', titulo: 'Activar notificaciones', sub: 'A las 12 si falta la cápsula; a las 9, cambios de filtro, pilas y cepillos', a: 'notif-activar', chev: true });
-  return seccion('Notificaciones') + '<ul class="d-lista d-vidrio">' + f + '</ul>';
+  if (notif.soporte && !(esIOS && !notif.instalada)) f += fila({ icono: 'capsula', titulo: 'Probar notificación', sub: 'Muestra una ahora en este iPhone', a: 'notif-probar', chev: true });
+  const estado = 'Permiso: ' + ({ granted: 'concedido', denied: 'bloqueado', default: 'sin responder' }[notif.permiso] || notif.permiso) + ' · Suscripción: ' + (notif.activa ? 'sí' : 'no') + (notif.fallo ? ' · ' + esc(notif.fallo) : '');
+  return seccion('Notificaciones') + '<ul class="d-lista d-vidrio">' + f + '</ul><p class="c-nota">' + estado + '</p>';
 }
 
 /* ---------- Ajustes ---------- */
@@ -1606,6 +1619,7 @@ const ACCIONES = {
   },
   'notif-activar'() { activarNotif(); },
   'notif-desactivar'() { desactivarNotif(); },
+  'notif-probar'() { probarNotif(); },
   pref(el) {
     prefs[el.dataset.k] = el.dataset.v; guardarLS(CL.prefs, prefs); aplicarPrefs(); render();
   },
@@ -1908,7 +1922,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { ap
 render();
 releerSiHaceFalta();
 leerFinanzas(60000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); releerSiHaceFalta(); leerFinanzas(60000); buscarVersionNueva(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); releerSiHaceFalta(); leerFinanzas(60000); buscarVersionNueva(); leerNotif(); } });
 
 // Actualización sin reinstalar: al abrir o volver a Casa se compara la versión publicada con la que está corriendo.
 // Si cambió, se recarga la página (los cambios sin guardar quedan en la cola del iPhone). Una vez por versión, para
